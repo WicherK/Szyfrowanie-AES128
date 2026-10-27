@@ -68,7 +68,7 @@ const std::vector<uint8_t> TEST_KEY = {
     0x09, 0xcf, 0x4f, 0x3c
 };
 
-const std::vector<uint8_t> TEST_PLAINTEXT = {
+const uint8_t TEST_PLAINTEXT[16] = {
     0x32, 0x43, 0xf6, 0xa8,
     0x88, 0x5a, 0x30, 0x8d,
     0x31, 0x31, 0x98, 0xa2,
@@ -95,6 +95,7 @@ void KeyExpansion(const uint8_t* key, uint8_t* roundKeys)
     int rconIndex = 0;
 
     uint8_t tempWord[4];
+    uint8_t firstByte = 0;
 
     while(currentWord < 44)
     { 
@@ -108,7 +109,7 @@ void KeyExpansion(const uint8_t* key, uint8_t* roundKeys)
         if (currentWord % 4 == 0)
         {
             // Rot word
-            uint8_t firstByte = tempWord[0];
+            firstByte = tempWord[0];
             tempWord[0] = tempWord[1];
             tempWord[1] = tempWord[2];
             tempWord[2] = tempWord[3];
@@ -131,7 +132,7 @@ void KeyExpansion(const uint8_t* key, uint8_t* roundKeys)
             }
         }
 
-        // Temp word XOR with previous 3th word
+        // Temp word XOR with previous 4th word
         for (int i = 0; i < 4; i++)
         {
             roundKeys[currentWord * 4 + i] = roundKeys[(currentWord - 4) * 4 + i] ^ tempWord[i];
@@ -141,15 +142,44 @@ void KeyExpansion(const uint8_t* key, uint8_t* roundKeys)
     }
 }
 
+void AddRoundKey(uint8_t* state, const uint8_t* roundKeys, int round)
+{
+    for (int i = 0; i < AES_BLOCK_SIZE; i++)
+    {
+        state[i] ^= roundKeys[round * AES_BLOCK_SIZE + i];
+    }
+}
+
+void Cipher(const uint8_t* in, uint8_t* out, uint8_t* roundKeys)
+{
+    // In future we do encryption in-place
+    // Copy original dataIn so we won't override it for now
+    for (int i = 0; i < AES_BLOCK_SIZE; i++)
+    {
+        out[i] = in[i];
+    }
+
+    // Add round key for round 0 - Inital Round
+    AddRoundKey(out, roundKeys, 0);
+
+    // Next operations:
+    // SubBytes(state);
+    // ShiftRows(state);
+    // MixColumns(state);
+}
+
 int main()
 {
     uint8_t roundKeys[ROUND_KEYS_SIZE];
-
     KeyExpansion(TEST_KEY.data(), roundKeys);
 
-    for (int i = 0; i < 32; i++)
+    uint8_t result[AES_BLOCK_SIZE];
+
+    Cipher(TEST_PLAINTEXT, result, roundKeys);
+
+    for (int i = 0; i < AES_BLOCK_SIZE; i++)
     {
-        printf("%02X ", roundKeys[i]);
+        printf("%02X ", result[i]);
 
         if ((i + 1) % 4 == 0)
         {
