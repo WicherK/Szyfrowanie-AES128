@@ -90,7 +90,7 @@ void KeyExpansion(const uint8_t* key, uint8_t* roundKeys)
         roundKeys[i] = key[i];
     }
 
-    // Curent word set to 4 because 0 1 2 3 word are 
+    // Curent word set to 4 because 0 1 2 3 word are from original key
     int currentWord = 4;
     int rconIndex = 0;
 
@@ -150,6 +150,39 @@ void AddRoundKey(uint8_t* state, const uint8_t* roundKeys, int round)
     }
 }
 
+void SubBytes(uint8_t* state)
+{
+    for (int i = 0; i < AES_BLOCK_SIZE; i++)
+    {
+        state[i] = S_BOX[state[i]];
+    }
+}
+
+void ShiftRows(uint8_t* state)
+{
+    // We stard shifting from second row
+    
+    // Shift left by 1
+    uint8_t temp = state[1];
+    state[1] = state[5];
+    state[5] = state[9];
+    state[13] = temp;
+
+    // Third row shift
+    // Shift left by 2
+    std::swap(state[2], state[10]);
+    std::swap(state[6], state[14]);
+
+    // Fourth row shift
+    // Shift left by 3
+    temp = state[15];
+    
+    state[15] = state[11];
+    state[11] = state[7];
+    state[7] = state[3];
+    state[3] = temp;
+}
+
 void Cipher(const uint8_t* in, uint8_t* out, uint8_t* roundKeys)
 {
     // In future we do encryption in-place
@@ -162,10 +195,19 @@ void Cipher(const uint8_t* in, uint8_t* out, uint8_t* roundKeys)
     // Add round key for round 0 - Inital Round
     AddRoundKey(out, roundKeys, 0);
 
-    // Next operations:
-    // SubBytes(state);
-    // ShiftRows(state);
-    // MixColumns(state);
+    // 9 rounds in total
+    for (int i = 0; i < AES_ROUNDS - 1; i++)
+    {
+        // Subytes
+        SubBytes(out);
+
+        // Shift rows
+        ShiftRows(out);
+
+        // Mix columns
+    }
+    
+    // 10th round - the special one in which we skip the mix columns stage
 }
 
 int main()

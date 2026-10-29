@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="AES128_Console/AES128_Console.vcxproj" />
+  <Project Path="AES128_Console/AES128_Console.vcxproj" Id="23459d16-6f81-4508-af98-06c5c105bbc4" />
 </Solution>
