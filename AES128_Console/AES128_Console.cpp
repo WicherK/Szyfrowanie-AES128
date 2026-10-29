@@ -142,7 +142,7 @@ void KeyExpansion(const uint8_t* key, uint8_t* roundKeys)
     }
 }
 
-void AddRoundKey(uint8_t* state, const uint8_t* roundKeys, int round)
+void AddRoundKey(uint8_t* state, const uint8_t* roundKeys, const int round)
 {
     for (int i = 0; i < AES_BLOCK_SIZE; i++)
     {
@@ -166,6 +166,7 @@ void ShiftRows(uint8_t* state)
     uint8_t temp = state[1];
     state[1] = state[5];
     state[5] = state[9];
+    state[9] = state[13];
     state[13] = temp;
 
     // Third row shift
@@ -183,7 +184,61 @@ void ShiftRows(uint8_t* state)
     state[3] = temp;
 }
 
-void Cipher(const uint8_t* in, uint8_t* out, uint8_t* roundKeys)
+// Multiply by 2 in Galois Field 2^8
+// Let's say after calculation on 8 bit value, we have carry on 9th bit.
+// We remove 9th bit and after
+// We XOR the result with constant reduction polynomial in AES it is m(x) = x^8 + x^4 + x^3 + x + 1
+uint8_t MultiplyBy2(const uint8_t value)
+{
+    // Check if shifting will create a 9th bit
+    bool overflow = value & 0x80;
+
+    // Multiply by 2
+    uint8_t result = value << 1;
+
+    // Polynomial reduction in GF(2^8)
+    if (overflow)
+    {
+        result ^= 0x1B;
+    }
+
+    return result;
+}
+
+// To handle mulitplication by 3 we can re-use the multiply by 2 function
+// Example: 3*a=(2 + 1)a= 2a + a but in Galios Field 2^8 we treat adding as XOR so
+// 2a XOR a
+uint8_t MultiplyBy3(const uint8_t value)
+{
+    return MultiplyBy2(value) ^ value;
+}
+
+void MixColumns(uint8_t* state)
+{
+    // Process each column
+    for (int col = 0; col < 4; col++)
+    {
+        int columnNumber = col * 4;
+
+        // Save original bytes of current column
+        // columnnumber + i where "i" is row index
+        uint8_t a0 = state[columnNumber];
+        uint8_t a1 = state[columnNumber + 1];
+        uint8_t a2 = state[columnNumber + 2];
+        uint8_t a3 = state[columnNumber + 3];
+
+        // Matrix multiplication in GF(2^8)
+        state[columnNumber] = MultiplyBy2(a0) ^ MultiplyBy3(a1) ^ a2 ^ a3;
+
+        state[columnNumber + 1] = a0 ^ MultiplyBy2(a1) ^ MultiplyBy3(a2) ^ a3;
+
+        state[columnNumber + 2] = a0 ^ a1 ^ MultiplyBy2(a2) ^ MultiplyBy3(a3);
+
+        state[columnNumber + 3] = MultiplyBy3(a0) ^ a1 ^ a2 ^ MultiplyBy2(a3);
+    }
+}
+
+void Cipher(const uint8_t* in, uint8_t* out, const uint8_t* roundKeys)
 {
     // In future we do encryption in-place
     // Copy original dataIn so we won't override it for now
@@ -196,7 +251,7 @@ void Cipher(const uint8_t* in, uint8_t* out, uint8_t* roundKeys)
     AddRoundKey(out, roundKeys, 0);
 
     // 9 rounds in total
-    for (int i = 0; i < AES_ROUNDS - 1; i++)
+    for (int i = 1; i < AES_ROUNDS; i++)
     {
         // Subytes
         SubBytes(out);
@@ -205,9 +260,16 @@ void Cipher(const uint8_t* in, uint8_t* out, uint8_t* roundKeys)
         ShiftRows(out);
 
         // Mix columns
+        MixColumns(out);
+
+        // Add round key
+        AddRoundKey(out, roundKeys, i);
     }
     
     // 10th round - the special one in which we skip the mix columns stage
+    SubBytes(out);
+    ShiftRows(out);
+    AddRoundKey(out, roundKeys, AES_ROUNDS);
 }
 
 int main()
