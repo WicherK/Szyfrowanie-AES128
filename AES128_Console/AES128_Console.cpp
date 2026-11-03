@@ -1,5 +1,7 @@
 ﻿#include <iostream>
 #include <vector>
+#include <fstream>
+#include <filesystem>
 
 // Constans
 const int AES_BLOCK_SIZE = 16;
@@ -105,11 +107,10 @@ const std::vector<uint8_t> TEST_KEY = {
     0x09, 0xcf, 0x4f, 0x3c
 };
 
-const uint8_t TEST_PLAINTEXT[16] = {
+const uint8_t TEST_PLAINTEXT[9] = {
     0x32, 0x43, 0xf6, 0xa8,
     0x88, 0x5a, 0x30, 0x8d,
-    0x31, 0x31, 0x98, 0xa2,
-    0xe0, 0x37, 0x07, 0x34
+    0x31
 };
 
 const std::vector<uint8_t> EXPECTED_CIPHERTEXT = {
@@ -313,7 +314,7 @@ uint8_t MultiplyBy9(uint8_t value)
     return x8 ^ value;
 }
 
-// 13*a = 8*a XOR 4*a XOR a
+// 11*a = 8*a XOR 2*a XOR a
 uint8_t MultiplyBy11(uint8_t value)
 {
     uint8_t x2 = MultiplyBy2(value);
@@ -461,48 +462,149 @@ void InvCipher(const uint8_t* in, uint8_t* out, const uint8_t* roundKeys)
     AddRoundKey(out, roundKeys, 0);
 }
 
-int main()
+// AES-CTR CounterMode Part
+// We use CTR mode to ensure that if we have 2 same blocks of plaintext it will output different result
+// Why it works? because in CTR mode we encrypt the counter (the counter is incremented with every next block) 
+// and not the data then we XOR it with the input data
+// AES-CTR Test
+uint8_t initialCounter[AES_BLOCK_SIZE] =
 {
-    std::cout << "Plain text data:" << std::endl;
-    for (int i = 0; i < AES_BLOCK_SIZE; i++)
-    {
-        printf("%02X ", TEST_PLAINTEXT[i]);
+    0x00, 0x01, 0x02, 0x03,
+    0x04, 0x05, 0x06, 0x07,
+    0x08, 0x09, 0x0A, 0x0B,
+    0x0C, 0x0D, 0x0E, 0x0F
+};
 
-        if ((i + 1) % 4 == 0)
+void IncrementCounter(uint8_t* counter)
+{
+    // Increment 128-bit big-endian counter
+    for (int i = AES_BLOCK_SIZE - 1; i >= 0; i--)
+    {
+        counter[i]++;
+
+        // Stop if there was no overflow
+        if (counter[i] != 0)
         {
-            printf("\n");
+            break;
         }
     }
+}
 
+void CryptCTR(const uint8_t* in, uint8_t* out, size_t dataSize, const uint8_t* roundKeys, const uint8_t* initialCounter)
+{
+    uint8_t counter[AES_BLOCK_SIZE];
+    uint8_t keyStream[AES_BLOCK_SIZE];
+
+    // Copy initial counter
+    for (int i = 0; i < AES_BLOCK_SIZE; i++)
+    {
+        counter[i] = initialCounter[i];
+    }
+
+    // Process all data in 16-byte blocks
+    for (size_t offset = 0; offset < dataSize; offset += AES_BLOCK_SIZE)
+    {
+        // Encrypt the counter to generate keystream
+        Cipher(counter, keyStream, roundKeys);
+
+        // XOR input data with generated keystream
+        // Handle the last block if it contains less than 16 bytes
+        size_t remainingBytes = dataSize - offset;
+        size_t bytesToProcess = remainingBytes < AES_BLOCK_SIZE ? remainingBytes : AES_BLOCK_SIZE;
+
+        for (size_t i = 0; i < bytesToProcess; i++)
+        {
+            out[offset + i] = in[offset + i] ^ keyStream[i];
+        }
+
+        // Increment counter for the next block
+        if (remainingBytes > AES_BLOCK_SIZE)
+        {
+            IncrementCounter(counter);
+        }
+    }
+}
+
+bool ReadFile(const std::string& filePath, std::vector<uint8_t>& data)
+{
+    // Open file in binary mode
+    std::ifstream file(filePath, std::ios::binary);
+
+    if (!file.is_open())
+    {
+        return false;
+    }
+
+    // Read all bytes from file
+    data.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+
+    return !file.bad();
+}
+
+bool WriteFile(const std::string& filePath, const std::vector<uint8_t>& data)
+{
+    // Open file in binary mode
+    std::ofstream file(filePath, std::ios::binary);
+
+    if (!file.is_open())
+    {
+        return false;
+    }
+
+    // Write all bytes
+    if (!data.empty())
+    {
+        file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    }
+
+    file.close();
+
+    return file.good();
+}
+
+int main()
+{
     uint8_t roundKeys[ROUND_KEYS_SIZE];
     KeyExpansion(TEST_KEY.data(), roundKeys);
 
-    uint8_t result[AES_BLOCK_SIZE];
+    // Read original file
+    std::vector<uint8_t> fileData;
 
-    Cipher(TEST_PLAINTEXT, result, roundKeys);
-
-    std::cout << "\nEncrypted data:" << std::endl;
-    for (int i = 0; i < AES_BLOCK_SIZE; i++)
+    if (!ReadFile("test.pdf", fileData))
     {
-        printf("%02X ", result[i]);
-
-        if ((i + 1) % 4 == 0)
-        {
-            printf("\n");
-        }
+        std::cout << "Failed to read file!\n";
+        return 1;
     }
 
-    uint8_t invResult[AES_BLOCK_SIZE];
-    InvCipher(result, invResult, roundKeys);
-    
-    std::cout << "\nDecrypted data:" << std::endl;
-    for (int i = 0; i < AES_BLOCK_SIZE; i++)
-    {
-        printf("%02X ", invResult[i]);
+    // Prepare output buffer
+    std::vector<uint8_t> encrypted(fileData.size());
 
-        if ((i + 1) % 4 == 0)
-        {
-            printf("\n");
-        }
+    // Encrypt file data
+    CryptCTR(fileData.data(), encrypted.data(), fileData.size(), roundKeys, initialCounter);
+
+    // Save encrypted file
+    if (!WriteFile("test.enc", encrypted))
+    {
+        std::cout << "Failed to save encrypted file!\n";
+        return 1;
     }
+
+    std::cout << "File encrypted successfully!\n";
+
+    // Prepare decrypted buffer
+    std::vector<uint8_t> decrypted(encrypted.size());
+
+    // Decrypt using the same CTR function
+    CryptCTR(encrypted.data(), decrypted.data(), encrypted.size(), roundKeys, initialCounter);
+
+    // Save decrypted file
+    if (!WriteFile("test_decrypted.pdf", decrypted))
+    {
+        std::cout << "Failed to save decrypted file!\n";
+        return 1;
+    }
+
+    std::cout << "File decrypted successfully!\n";
+
+    return 0;
 }
