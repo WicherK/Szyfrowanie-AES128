@@ -35,30 +35,58 @@ int main()
     uint8_t roundKeys[ROUND_KEYS_SIZE];
     KeyExpansion(TEST_KEY.data(), roundKeys);
 
-    ASM_Cipher(state, roundKeys);
-
-    for (int i = 0; i < 16; i++)
-    {
-        printf("%02X ", state[i]);
-    }
-
 
     /* CPP */
     // ENCRYPT
     // Read original file
-    //std::vector<uint8_t> fileData;
+    std::vector<uint8_t> fileData;
 
-    //if (!ReadFile("test.pdf", fileData))
-    //{
-    //    std::cout << "Failed to read file!\n";
-    //    return 1;
-    //}
+    if (!ReadFile("test.pdf", fileData))
+    {
+        std::cout << "Failed to read file!\n";
+        return 1;
+    }
 
-    //if (fileData.size() > MAX_CTR_BYTES)
-    //{
-    //    std::cout << "File too large!\n";
-    //    return 1;
-    //}
+    if (fileData.size() > MAX_CTR_BYTES)
+    {
+        std::cout << "File too large!\n";
+        return 1;
+    }
+
+    std::vector<uint8_t> cppData = fileData;
+    std::vector<uint8_t> asmData = fileData;
+
+    // Encrypt using C++
+    CryptCTR(
+        cppData.data(),
+        cppData.size(),
+        roundKeys,
+        initialCounter
+    );
+
+    // Encrypt using ASM
+    ASM_CryptCTR(
+        asmData.data(),
+        asmData.size(),
+        roundKeys,
+        initialCounter
+    );
+
+    std::cout << "CPP == ASM: "
+        << (cppData == asmData ? "YES" : "NO")
+        << '\n';
+
+    // Decrypt using ASM
+    ASM_CryptCTR(
+        asmData.data(),
+        asmData.size(),
+        roundKeys,
+        initialCounter
+    );
+
+    std::cout << "Decryption correct: "
+        << (asmData == fileData ? "YES" : "NO")
+        << '\n';
 
     //// Encrypt file data
     //CryptCTR(fileData.data(), fileData.size(), roundKeys, initialCounter);
