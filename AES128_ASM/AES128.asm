@@ -1,27 +1,264 @@
+.const
+
+S_BOX BYTE 063h, 07Ch, 077h, 07Bh, 0F2h, 06Bh, 06Fh, 0C5h
+      BYTE 030h, 001h, 067h, 02Bh, 0FEh, 0D7h, 0ABh, 076h
+      BYTE 0CAh, 082h, 0C9h, 07Dh, 0FAh, 059h, 047h, 0F0h
+      BYTE 0ADh, 0D4h, 0A2h, 0AFh, 09Ch, 0A4h, 072h, 0C0h
+      BYTE 0B7h, 0FDh, 093h, 026h, 036h, 03Fh, 0F7h, 0CCh
+      BYTE 034h, 0A5h, 0E5h, 0F1h, 071h, 0D8h, 031h, 015h
+      BYTE 004h, 0C7h, 023h, 0C3h, 018h, 096h, 005h, 09Ah
+      BYTE 007h, 012h, 080h, 0E2h, 0EBh, 027h, 0B2h, 075h
+      BYTE 009h, 083h, 02Ch, 01Ah, 01Bh, 06Eh, 05Ah, 0A0h
+      BYTE 052h, 03Bh, 0D6h, 0B3h, 029h, 0E3h, 02Fh, 084h
+      BYTE 053h, 0D1h, 000h, 0EDh, 020h, 0FCh, 0B1h, 05Bh
+      BYTE 06Ah, 0CBh, 0BEh, 039h, 04Ah, 04Ch, 058h, 0CFh
+      BYTE 0D0h, 0EFh, 0AAh, 0FBh, 043h, 04Dh, 033h, 085h
+      BYTE 045h, 0F9h, 002h, 07Fh, 050h, 03Ch, 09Fh, 0A8h
+      BYTE 051h, 0A3h, 040h, 08Fh, 092h, 09Dh, 038h, 0F5h
+      BYTE 0BCh, 0B6h, 0DAh, 021h, 010h, 0FFh, 0F3h, 0D2h
+      BYTE 0CDh, 00Ch, 013h, 0ECh, 05Fh, 097h, 044h, 017h
+      BYTE 0C4h, 0A7h, 07Eh, 03Dh, 064h, 05Dh, 019h, 073h
+      BYTE 060h, 081h, 04Fh, 0DCh, 022h, 02Ah, 090h, 088h
+      BYTE 046h, 0EEh, 0B8h, 014h, 0DEh, 05Eh, 00Bh, 0DBh
+      BYTE 0E0h, 032h, 03Ah, 00Ah, 049h, 006h, 024h, 05Ch
+      BYTE 0C2h, 0D3h, 0ACh, 062h, 091h, 095h, 0E4h, 079h
+      BYTE 0E7h, 0C8h, 037h, 06Dh, 08Dh, 0D5h, 04Eh, 0A9h
+      BYTE 06Ch, 056h, 0F4h, 0EAh, 065h, 07Ah, 0AEh, 008h
+      BYTE 0BAh, 078h, 025h, 02Eh, 01Ch, 0A6h, 0B4h, 0C6h
+      BYTE 0E8h, 0DDh, 074h, 01Fh, 04Bh, 0BDh, 08Bh, 08Ah
+      BYTE 070h, 03Eh, 0B5h, 066h, 048h, 003h, 0F6h, 00Eh
+      BYTE 061h, 035h, 057h, 0B9h, 086h, 0C1h, 01Dh, 09Eh
+      BYTE 0E1h, 0F8h, 098h, 011h, 069h, 0D9h, 08Eh, 094h
+      BYTE 09Bh, 01Eh, 087h, 0E9h, 0CEh, 055h, 028h, 0DFh
+      BYTE 08Ch, 0A1h, 089h, 00Dh, 0BFh, 0E6h, 042h, 068h
+      BYTE 041h, 099h, 02Dh, 00Fh, 0B0h, 054h, 0BBh, 016h
+
+;   0   4   8   12
+;   1   5   9   13
+;   2   6   10  14
+;   3   7   11  15
+
+;   0   4   8   12
+;   5   9   13  1
+;   10  14  2   6
+;   15  3   7   11
+ShiftRowsMask BYTE 00h, 05h, 0Ah, 0Fh
+              BYTE 04h, 09h, 0Eh, 03h
+              BYTE 08h, 0Dh, 02h, 07h
+              BYTE 0Ch, 01h, 06h, 0Bh
+
+ByteMask BYTE 16 DUP(0FEh)
+ReductionPolynomial BYTE 16 DUP(01Bh)
+
 .code
 
-PUBLIC ASM_AddRoundKey
+PUBLIC ASM_Cipher
 
 ASM_AddRoundKey PROC
 
-    ; RCX = pointer to state (16 bytes)
-    ; RDX = pointer to round key (16 bytes)
+    ; RCX = state pointer
+    ; RDX = round key pointer
 
-    xor r8, r8                 ; i = 0
+    ; Load 128-bit state
+    movdqu xmm0, xmmword ptr [rcx]
 
-loop_start:
+    ; Load 128-bit round key
+    movdqu xmm1, xmmword ptr [rdx]
 
-    mov al, byte ptr [rcx + r8] ; state[i]
-    xor al, byte ptr [rdx + r8] ; state[i] XOR roundKey[i]
-    mov byte ptr [rcx + r8], al ; state[i] = result
+    ; XOR state with round key
+    pxor xmm0, xmm1
 
-    inc r8                      ; i++
-
-    cmp r8, 16
-    jl loop_start
+    ; Write result back to state
+    movdqu xmmword ptr [rcx], xmm0
 
     ret
 
 ASM_AddRoundKey ENDP
+
+ASM_SubBytes PROC
+
+    ; RCX = pointer to state (16 bytes)
+
+    xor r8d, r8d
+    lea rdx, S_BOX
+
+subbytes_loop:
+
+    movzx eax, byte ptr [rcx + r8]
+    mov al, byte ptr [rdx + rax]
+    mov byte ptr [rcx + r8], al
+
+    inc r8
+    cmp r8, 16
+    jb subbytes_loop
+
+    ret
+
+ASM_SubBytes ENDP
+
+ASM_ShiftRows PROC
+
+    ; RCX = pointer to state (16 bytes)
+
+    ; Load AES state
+    movdqu xmm0, xmmword ptr [rcx]
+
+    ; Load ShiftRows permutation mask
+    movdqu xmm1, xmmword ptr [ShiftRowsMask]
+
+    ; Rearrange all 16 bytes
+    pshufb xmm0, xmm1
+
+    ; Save state in-place
+    movdqu xmmword ptr [rcx], xmm0
+
+    ret
+
+ASM_ShiftRows ENDP
+
+MultiplyBy2 PROC
+
+    ; AL = input byte
+    ; AL = result
+
+    shl al, 1
+    jnc multiply_done
+
+    xor al, 1Bh
+
+multiply_done:
+    ret
+
+MultiplyBy2 ENDP
+
+ASM_MixColumns PROC FRAME
+
+    ; RCX = pointer to AES state (16 bytes)
+
+    ; Reserve shadow space and maintain stack alignment
+    sub rsp, 40
+    .allocstack 40
+    .endprolog
+
+    xor r8d, r8d                 ; Column offset = 0
+
+column_loop:
+
+    ; Load original column into registers
+    mov r9b,  byte ptr [rcx + r8]       ; a0
+    mov r10b, byte ptr [rcx + r8 + 1]   ; a1
+    mov r11b, byte ptr [rcx + r8 + 2]   ; a2
+    mov dl,   byte ptr [rcx + r8 + 3]   ; a3
+
+    ; Calculate t = a0 XOR a1 XOR a2 XOR a3
+    mov al, r9b
+    xor al, r10b
+    xor al, r11b
+    xor al, dl
+    mov ah, al                          ; AH = t
+
+    ; b0 = a0 XOR t XOR xtime(a0 XOR a1)
+    mov al, r9b
+    xor al, r10b
+    call MultiplyBy2
+    xor al, r9b
+    xor al, ah
+    mov byte ptr [rcx + r8], al
+
+    ; b1 = a1 XOR t XOR xtime(a1 XOR a2)
+    mov al, r10b
+    xor al, r11b
+    call MultiplyBy2
+    xor al, r10b
+    xor al, ah
+    mov byte ptr [rcx + r8 + 1], al
+
+    ; b2 = a2 XOR t XOR xtime(a2 XOR a3)
+    mov al, r11b
+    xor al, dl
+    call MultiplyBy2
+    xor al, r11b
+    xor al, ah
+    mov byte ptr [rcx + r8 + 2], al
+
+    ; b3 = a3 XOR t XOR xtime(a3 XOR a0)
+    mov al, dl
+    xor al, r9b
+    call MultiplyBy2
+    xor al, dl
+    xor al, ah
+    mov byte ptr [rcx + r8 + 3], al
+
+    ; Next column
+    add r8, 4
+    cmp r8, 16
+    jb column_loop
+
+    add rsp, 40
+    ret
+
+ASM_MixColumns ENDP
+
+STATE_PTR      EQU QWORD PTR [rsp + 32]
+ROUND_KEYS_PTR EQU QWORD PTR [rsp + 40]
+ROUND_COUNTER  EQU QWORD PTR [rsp + 48]
+
+ASM_Cipher PROC FRAME
+
+    sub rsp, 56
+    .allocstack 56
+    .endprolog
+
+    ; Save arguments
+    mov STATE_PTR, rcx
+    mov ROUND_KEYS_PTR, rdx
+
+    ; Initial AddRoundKey
+    call ASM_AddRoundKey
+
+    ; Start from round 1
+    mov ROUND_COUNTER, 1
+
+cipher_loop:
+
+    mov rcx, STATE_PTR
+    call ASM_SubBytes
+
+    mov rcx, STATE_PTR
+    call ASM_ShiftRows
+
+    mov rcx, STATE_PTR
+    call ASM_MixColumns
+
+    mov rcx, STATE_PTR
+    mov rdx, ROUND_KEYS_PTR
+
+    mov rax, ROUND_COUNTER
+    shl rax, 4
+    add rdx, rax
+
+    call ASM_AddRoundKey
+
+    inc ROUND_COUNTER
+    cmp ROUND_COUNTER, 10
+    jb cipher_loop
+
+    ; Final round
+    mov rcx, STATE_PTR
+    call ASM_SubBytes
+
+    mov rcx, STATE_PTR
+    call ASM_ShiftRows
+
+    mov rcx, STATE_PTR
+    mov rdx, ROUND_KEYS_PTR
+    add rdx, 160
+
+    call ASM_AddRoundKey
+
+    add rsp, 56
+    ret
+
+ASM_Cipher ENDP
 
 END

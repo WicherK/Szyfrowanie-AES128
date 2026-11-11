@@ -1,0 +1,4 @@
+LIBRARY AES128_ASM
+
+EXPORTS
+    ASM_Cipher

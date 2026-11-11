@@ -1,9 +1,18 @@
 ﻿#include <iostream>
 #include <vector>
+#include "AES128_ASM.h"
 #include "AES128.h"
 #include "Utils.h"
 
 // Test data
+uint8_t state[16] =
+{
+    0x32, 0x43, 0xF6, 0xA8,
+    0x88, 0x5A, 0x30, 0x8D,
+    0x31, 0x31, 0x98, 0xA2,
+    0xE0, 0x37, 0x07, 0x34
+};
+
 const std::vector<uint8_t> TEST_KEY = {
     0x2b, 0x7e, 0x15, 0x16, 
     0x28, 0xae, 0xd2, 0xa6, 
@@ -26,95 +35,103 @@ int main()
     uint8_t roundKeys[ROUND_KEYS_SIZE];
     KeyExpansion(TEST_KEY.data(), roundKeys);
 
+    ASM_Cipher(state, roundKeys);
 
+    for (int i = 0; i < 16; i++)
+    {
+        printf("%02X ", state[i]);
+    }
+
+
+    /* CPP */
     // ENCRYPT
     // Read original file
-    std::vector<uint8_t> fileData;
+    //std::vector<uint8_t> fileData;
 
-    if (!ReadFile("test.pdf", fileData))
-    {
-        std::cout << "Failed to read file!\n";
-        return 1;
-    }
+    //if (!ReadFile("test.pdf", fileData))
+    //{
+    //    std::cout << "Failed to read file!\n";
+    //    return 1;
+    //}
 
-    if (fileData.size() > MAX_CTR_BYTES)
-    {
-        std::cout << "File too large!\n";
-        return 1;
-    }
+    //if (fileData.size() > MAX_CTR_BYTES)
+    //{
+    //    std::cout << "File too large!\n";
+    //    return 1;
+    //}
 
-    // Encrypt file data
-    CryptCTR(fileData.data(), fileData.size(), roundKeys, initialCounter);
+    //// Encrypt file data
+    //CryptCTR(fileData.data(), fileData.size(), roundKeys, initialCounter);
 
-    // Buffor for HEADER + ENCRYPTED CONTENT
-    std::vector<uint8_t> outputFile;
+    //// Buffor for HEADER + ENCRYPTED CONTENT
+    //std::vector<uint8_t> outputFile;
 
-    // Add initial counter (16-byte header) to the outputfile
-    for (int i = 0; i < AES_BLOCK_SIZE; i++)
-    {
-        outputFile.push_back(initialCounter[i]);
-    }
+    //// Add initial counter (16-byte header) to the outputfile
+    //for (int i = 0; i < AES_BLOCK_SIZE; i++)
+    //{
+    //    outputFile.push_back(initialCounter[i]);
+    //}
 
-    // Append encrypted data to the outputfile
-    for (size_t i = 0; i < fileData.size(); i++)
-    {
-        outputFile.push_back(fileData[i]);
-    }
+    //// Append encrypted data to the outputfile
+    //for (size_t i = 0; i < fileData.size(); i++)
+    //{
+    //    outputFile.push_back(fileData[i]);
+    //}
 
-    // Save encrypted file with header
-    if (!WriteFile("test.enc", outputFile))
-    {
-        std::cout << "Failed to save encrypted file!\n";
-        return 1;
-    }
+    //// Save encrypted file with header
+    //if (!WriteFile("test.enc", outputFile))
+    //{
+    //    std::cout << "Failed to save encrypted file!\n";
+    //    return 1;
+    //}
 
-    std::cout << "File encrypted successfully!\n";
+    //std::cout << "File encrypted successfully!\n";
 
-    // DECRYPT
-    // Read encrypted file
-    std::vector<uint8_t> encryptedFile;
+    //// DECRYPT
+    //// Read encrypted file
+    //std::vector<uint8_t> encryptedFile;
 
-    if (!ReadFile("test.enc", encryptedFile))
-    {
-        std::cout << "Failed to read encrypted file!\n";
-        return 1;
-    }
+    //if (!ReadFile("test.enc", encryptedFile))
+    //{
+    //    std::cout << "Failed to read encrypted file!\n";
+    //    return 1;
+    //}
 
-    if (fileData.size() > MAX_CTR_BYTES)
-    {
-        std::cout << "File too large!\n";
-        return 1;
-    }
+    //if (fileData.size() > MAX_CTR_BYTES)
+    //{
+    //    std::cout << "File too large!\n";
+    //    return 1;
+    //}
 
-    // Check if header exists
-    if (encryptedFile.size() < AES_BLOCK_SIZE)
-    {
-        std::cout << "Invalid encrypted file!\n";
-        return 1;
-    }
+    //// Check if header exists
+    //if (encryptedFile.size() < AES_BLOCK_SIZE)
+    //{
+    //    std::cout << "Invalid encrypted file!\n";
+    //    return 1;
+    //}
 
-    // Read initial counter from first 16 bytes
-    uint8_t savedCounter[AES_BLOCK_SIZE];
+    //// Read initial counter from first 16 bytes
+    //uint8_t savedCounter[AES_BLOCK_SIZE];
 
-    for (int i = 0; i < AES_BLOCK_SIZE; i++)
-    {
-        savedCounter[i] = encryptedFile[i];
-    }
+    //for (int i = 0; i < AES_BLOCK_SIZE; i++)
+    //{
+    //    savedCounter[i] = encryptedFile[i];
+    //}
 
-    // Calculate size of actual ciphertext
-    size_t encryptedSize = encryptedFile.size() - AES_BLOCK_SIZE;
+    //// Calculate size of actual ciphertext
+    //size_t encryptedSize = encryptedFile.size() - AES_BLOCK_SIZE;
 
-    // Decrypt only ciphertext, skipping the header
-    CryptCTR(encryptedFile.data() + AES_BLOCK_SIZE, encryptedSize, roundKeys, savedCounter);
+    //// Decrypt only ciphertext, skipping the header
+    //CryptCTR(encryptedFile.data() + AES_BLOCK_SIZE, encryptedSize, roundKeys, savedCounter);
 
-    // Save decrypted file
-    if (!WriteFile("test_decrypted.pdf", encryptedFile))
-    {
-        std::cout << "Failed to save decrypted file!\n";
-        return 1;
-    }
+    //// Save decrypted file
+    //if (!WriteFile("test_decrypted.pdf", encryptedFile))
+    //{
+    //    std::cout << "Failed to save decrypted file!\n";
+    //    return 1;
+    //}
 
-    std::cout << "File decrypted successfully!\n";
+    //std::cout << "File decrypted successfully!\n";
 
     return 0;
 }
