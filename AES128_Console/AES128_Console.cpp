@@ -3,15 +3,7 @@
 #include "AES128_ASM.h"
 #include "AES128.h"
 #include "Utils.h"
-
-// Test data
-uint8_t state[16] =
-{
-    0x32, 0x43, 0xF6, 0xA8,
-    0x88, 0x5A, 0x30, 0x8D,
-    0x31, 0x31, 0x98, 0xA2,
-    0xE0, 0x37, 0x07, 0x34
-};
+#include "Constants.h"
 
 const std::vector<uint8_t> TEST_KEY = {
     0x2b, 0x7e, 0x15, 0x16, 
@@ -19,6 +11,41 @@ const std::vector<uint8_t> TEST_KEY = {
     0xab, 0xf7, 0x15, 0x88, 
     0x09, 0xcf, 0x4f, 0x3c
 };
+
+void TestParallelCTR(const std::vector<uint8_t>& fileData, const uint8_t* roundKeys, const uint8_t* initialCounter)
+{
+    std::vector<uint8_t> reference = fileData;
+
+    // Generate reference ciphertext using one thread
+    ASM_CryptCTR(reference.data(), reference.size(), roundKeys, initialCounter);
+
+    for (unsigned int threadCount : { 1, 2, 4, 8, 16, 32, 64 })
+    {
+        std::vector<uint8_t> asmData = fileData;
+        std::vector<uint8_t> cppData = fileData;
+
+        // Parallel ASM encryption
+        CryptCTRParallel(asmData.data(), asmData.size(), roundKeys, initialCounter, threadCount, ASM_CryptCTR);
+
+        // Parallel C++ encryption
+        CryptCTRParallel(cppData.data(), cppData.size(), roundKeys, initialCounter, threadCount, CryptCTR);
+
+        bool asmCorrect = asmData == reference;
+        bool cppCorrect = cppData == reference;
+
+        // Parallel ASM decryption
+        CryptCTRParallel(asmData.data(), asmData.size(), roundKeys, initialCounter, threadCount, ASM_CryptCTR);
+
+        bool decryptionCorrect = asmData == fileData;
+
+        std::cout
+            << "Threads: " << threadCount
+            << " | ASM: " << (asmCorrect ? "YES" : "NO")
+            << " | CPP: " << (cppCorrect ? "YES" : "NO")
+            << " | Decryption: " << (decryptionCorrect ? "YES" : "NO")
+            << '\n';
+    }
+}
 
 int main()
 {
@@ -35,131 +62,15 @@ int main()
     uint8_t roundKeys[ROUND_KEYS_SIZE];
     KeyExpansion(TEST_KEY.data(), roundKeys);
 
-
-    /* CPP */
-    // ENCRYPT
-    // Read original file
     std::vector<uint8_t> fileData;
 
     if (!ReadFile("test.pdf", fileData))
-    {
-        std::cout << "Failed to read file!\n";
+    { 
+        std::cout << "Error reading file." << std::endl;
         return 1;
     }
 
-    if (fileData.size() > MAX_CTR_BYTES)
-    {
-        std::cout << "File too large!\n";
-        return 1;
-    }
-
-    std::vector<uint8_t> cppData = fileData;
-    std::vector<uint8_t> asmData = fileData;
-
-    // Encrypt using C++
-    CryptCTR(
-        cppData.data(),
-        cppData.size(),
-        roundKeys,
-        initialCounter
-    );
-
-    // Encrypt using ASM
-    ASM_CryptCTR(
-        asmData.data(),
-        asmData.size(),
-        roundKeys,
-        initialCounter
-    );
-
-    std::cout << "CPP == ASM: "
-        << (cppData == asmData ? "YES" : "NO")
-        << '\n';
-
-    // Decrypt using ASM
-    ASM_CryptCTR(
-        asmData.data(),
-        asmData.size(),
-        roundKeys,
-        initialCounter
-    );
-
-    std::cout << "Decryption correct: "
-        << (asmData == fileData ? "YES" : "NO")
-        << '\n';
-
-    //// Encrypt file data
-    //CryptCTR(fileData.data(), fileData.size(), roundKeys, initialCounter);
-
-    //// Buffor for HEADER + ENCRYPTED CONTENT
-    //std::vector<uint8_t> outputFile;
-
-    //// Add initial counter (16-byte header) to the outputfile
-    //for (int i = 0; i < AES_BLOCK_SIZE; i++)
-    //{
-    //    outputFile.push_back(initialCounter[i]);
-    //}
-
-    //// Append encrypted data to the outputfile
-    //for (size_t i = 0; i < fileData.size(); i++)
-    //{
-    //    outputFile.push_back(fileData[i]);
-    //}
-
-    //// Save encrypted file with header
-    //if (!WriteFile("test.enc", outputFile))
-    //{
-    //    std::cout << "Failed to save encrypted file!\n";
-    //    return 1;
-    //}
-
-    //std::cout << "File encrypted successfully!\n";
-
-    //// DECRYPT
-    //// Read encrypted file
-    //std::vector<uint8_t> encryptedFile;
-
-    //if (!ReadFile("test.enc", encryptedFile))
-    //{
-    //    std::cout << "Failed to read encrypted file!\n";
-    //    return 1;
-    //}
-
-    //if (fileData.size() > MAX_CTR_BYTES)
-    //{
-    //    std::cout << "File too large!\n";
-    //    return 1;
-    //}
-
-    //// Check if header exists
-    //if (encryptedFile.size() < AES_BLOCK_SIZE)
-    //{
-    //    std::cout << "Invalid encrypted file!\n";
-    //    return 1;
-    //}
-
-    //// Read initial counter from first 16 bytes
-    //uint8_t savedCounter[AES_BLOCK_SIZE];
-
-    //for (int i = 0; i < AES_BLOCK_SIZE; i++)
-    //{
-    //    savedCounter[i] = encryptedFile[i];
-    //}
-
-    //// Calculate size of actual ciphertext
-    //size_t encryptedSize = encryptedFile.size() - AES_BLOCK_SIZE;
-
-    //// Decrypt only ciphertext, skipping the header
-    //CryptCTR(encryptedFile.data() + AES_BLOCK_SIZE, encryptedSize, roundKeys, savedCounter);
-
-    //// Save decrypted file
-    //if (!WriteFile("test_decrypted.pdf", encryptedFile))
-    //{
-    //    std::cout << "Failed to save decrypted file!\n";
-    //    return 1;
-    //}
-
-    //std::cout << "File decrypted successfully!\n";
+    TestParallelCTR(fileData, roundKeys, initialCounter);
 
     return 0;
 }

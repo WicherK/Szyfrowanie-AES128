@@ -1,4 +1,5 @@
 #include "AES128.h"
+#include "Utils.h"
 
 // Substitution table, called an S - box
 const uint8_t S_BOX[256] =
