@@ -12,41 +12,6 @@ const std::vector<uint8_t> TEST_KEY = {
     0x09, 0xcf, 0x4f, 0x3c
 };
 
-void TestParallelCTR(const std::vector<uint8_t>& fileData, const uint8_t* roundKeys, const uint8_t* initialCounter)
-{
-    std::vector<uint8_t> reference = fileData;
-
-    // Generate reference ciphertext using one thread
-    ASM_CryptCTR(reference.data(), reference.size(), roundKeys, initialCounter);
-
-    for (unsigned int threadCount : { 1, 2, 4, 8, 16, 32, 64 })
-    {
-        std::vector<uint8_t> asmData = fileData;
-        std::vector<uint8_t> cppData = fileData;
-
-        // Parallel ASM encryption
-        CryptCTRParallel(asmData.data(), asmData.size(), roundKeys, initialCounter, threadCount, ASM_CryptCTR);
-
-        // Parallel C++ encryption
-        CryptCTRParallel(cppData.data(), cppData.size(), roundKeys, initialCounter, threadCount, CryptCTR);
-
-        bool asmCorrect = asmData == reference;
-        bool cppCorrect = cppData == reference;
-
-        // Parallel ASM decryption
-        CryptCTRParallel(asmData.data(), asmData.size(), roundKeys, initialCounter, threadCount, ASM_CryptCTR);
-
-        bool decryptionCorrect = asmData == fileData;
-
-        std::cout
-            << "Threads: " << threadCount
-            << " | ASM: " << (asmCorrect ? "YES" : "NO")
-            << " | CPP: " << (cppCorrect ? "YES" : "NO")
-            << " | Decryption: " << (decryptionCorrect ? "YES" : "NO")
-            << '\n';
-    }
-}
-
 int main()
 {
     // Generate initial counter
@@ -70,7 +35,18 @@ int main()
         return 1;
     }
 
-    TestParallelCTR(fileData, roundKeys, initialCounter);
+    std::cout << "Wcisnij przycisk aby uruchomic benchmark pliku" << std::endl;
+    std::cin.get();
+
+    auto start = std::chrono::steady_clock::now();
+
+    CryptCTRParallel(fileData.data(), fileData.size(), roundKeys, initialCounter, 4, CryptCTR);
+
+    auto end = std::chrono::steady_clock::now();
+
+    double elapsedTime = std::chrono::duration<double, std::milli>(end - start).count();
+
+    std::cout << "Trwalo to: " << elapsedTime << "ms" << std::endl;
 
     return 0;
 }

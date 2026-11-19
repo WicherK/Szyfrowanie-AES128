@@ -118,20 +118,26 @@ inline void CryptCTRParallel(uint8_t* data, size_t dataSize, const uint8_t* roun
     // Get the counter (last 4 bytes of initialCounter)
     uint32_t initialValue;
 
+    // We copy last 4 bytes
     std::memcpy(&initialValue, initialCounter + 12, sizeof(initialValue));
 
+    // Next we "convert" Big-Endian value to LittleEndian value
     initialValue = _byteswap_ulong(initialValue);
 
+    // We move 1 (as 64 bit value) and move it 32 bits left. 2^32 in short
+    // This is our max possibilities of counter: 4,294,967,296
     uint64_t availableBlocks = (1ULL << 32) - initialValue;
 
+    // If we have more blocks (for example file is larger than 64GB) we can't crypt it
     if (blockCount > availableBlocks)
     {
         throw std::overflow_error("AES-CTR counter range exceeded.");
     }
 
-    threadCount = static_cast<unsigned int>(
-        std::min<size_t>(threadCount, blockCount)
-    );
+    // Protection against things like: we have chosen 16 threads but we have only 150 bytes
+    // So we have like 150 bytes / 16 threads = 10 (blocks per thread)
+    // So there is no point creating 16 threads, instead we create 10 threads each with 1 block
+    threadCount = static_cast<unsigned int>(std::min<size_t>(threadCount, blockCount));
 
     std::vector<std::thread> threads;
 
@@ -139,9 +145,11 @@ inline void CryptCTRParallel(uint8_t* data, size_t dataSize, const uint8_t* roun
     size_t extraBlocks = blockCount % threadCount;
     size_t startBlock = 0;
 
+    // Assign data blocks to each thread
     for (unsigned int i = 0; i < threadCount; i++)
     {
         // Divide blocks evenly between threads
+        // If there are some extra blocks we append 1
         size_t threadBlocks = blocksPerThread + (i < extraBlocks ? 1 : 0);
 
         size_t offset = startBlock * 16;
