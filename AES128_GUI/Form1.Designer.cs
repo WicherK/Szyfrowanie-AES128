@@ -38,6 +38,7 @@
             OutputFileContainerWrapper = new TableLayoutPanel();
             OutputFileContainer = new TableLayoutPanel();
             TB_OutputFile = new TextBox();
+            button1 = new Button();
             OutputFileHeader = new Label();
             InputFileContainerWrapper = new TableLayoutPanel();
             InputFileContainer = new TableLayoutPanel();
@@ -119,8 +120,7 @@
             Header.FlowDirection = FlowDirection.TopDown;
             Header.Location = new Point(13, 13);
             Header.Name = "Header";
-            Header.Padding = new Padding(0, 0, 0, 10);
-            Header.Size = new Size(508, 58);
+            Header.Size = new Size(508, 48);
             Header.TabIndex = 0;
             Header.WrapContents = false;
             // 
@@ -152,7 +152,7 @@
             FileSelectionWrapper.Controls.Add(FileSelectionContainer);
             FileSelectionWrapper.Dock = DockStyle.Top;
             FileSelectionWrapper.Location = new Point(10, 74);
-            FileSelectionWrapper.Margin = new Padding(0);
+            FileSelectionWrapper.Margin = new Padding(0, 10, 0, 0);
             FileSelectionWrapper.Name = "FileSelectionWrapper";
             FileSelectionWrapper.Size = new Size(514, 122);
             FileSelectionWrapper.TabIndex = 1;
@@ -201,17 +201,17 @@
             // 
             OutputFileContainer.AutoSize = true;
             OutputFileContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            OutputFileContainer.ColumnCount = 1;
-            OutputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 80F));
-            OutputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            OutputFileContainer.ColumnCount = 2;
+            OutputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 75F));
+            OutputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
             OutputFileContainer.Controls.Add(TB_OutputFile, 0, 0);
+            OutputFileContainer.Controls.Add(button1, 1, 0);
             OutputFileContainer.Dock = DockStyle.Fill;
             OutputFileContainer.Location = new Point(0, 21);
             OutputFileContainer.Margin = new Padding(0);
             OutputFileContainer.Name = "OutputFileContainer";
             OutputFileContainer.RowCount = 1;
             OutputFileContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            OutputFileContainer.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
             OutputFileContainer.Size = new Size(508, 29);
             OutputFileContainer.TabIndex = 0;
             // 
@@ -222,9 +222,19 @@
             TB_OutputFile.Name = "TB_OutputFile";
             TB_OutputFile.PlaceholderText = "Choose file to encrypt...";
             TB_OutputFile.ReadOnly = true;
-            TB_OutputFile.Size = new Size(502, 23);
+            TB_OutputFile.Size = new Size(375, 23);
             TB_OutputFile.TabIndex = 0;
             TB_OutputFile.TabStop = false;
+            // 
+            // button1
+            // 
+            button1.Dock = DockStyle.Fill;
+            button1.Location = new Point(384, 3);
+            button1.Name = "button1";
+            button1.Size = new Size(121, 23);
+            button1.TabIndex = 1;
+            button1.Text = "Choose output...";
+            button1.UseVisualStyleBackColor = true;
             // 
             // OutputFileHeader
             // 
@@ -263,8 +273,8 @@
             InputFileContainer.AutoSize = true;
             InputFileContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             InputFileContainer.ColumnCount = 2;
-            InputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 80F));
-            InputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            InputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 75F));
+            InputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
             InputFileContainer.Controls.Add(BTN_ChooseFile, 1, 0);
             InputFileContainer.Controls.Add(TB_InputFile, 0, 0);
             InputFileContainer.Dock = DockStyle.Fill;
@@ -273,18 +283,17 @@
             InputFileContainer.Name = "InputFileContainer";
             InputFileContainer.RowCount = 1;
             InputFileContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            InputFileContainer.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
             InputFileContainer.Size = new Size(508, 29);
             InputFileContainer.TabIndex = 0;
             // 
             // BTN_ChooseFile
             // 
             BTN_ChooseFile.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            BTN_ChooseFile.Location = new Point(409, 3);
+            BTN_ChooseFile.Location = new Point(384, 3);
             BTN_ChooseFile.Name = "BTN_ChooseFile";
-            BTN_ChooseFile.Size = new Size(96, 23);
+            BTN_ChooseFile.Size = new Size(121, 23);
             BTN_ChooseFile.TabIndex = 1;
-            BTN_ChooseFile.Text = "Choose file";
+            BTN_ChooseFile.Text = "Choose file...";
             BTN_ChooseFile.UseVisualStyleBackColor = true;
             // 
             // TB_InputFile
@@ -294,7 +303,7 @@
             TB_InputFile.Name = "TB_InputFile";
             TB_InputFile.PlaceholderText = "Choose file to encrypt...";
             TB_InputFile.ReadOnly = true;
-            TB_InputFile.Size = new Size(400, 23);
+            TB_InputFile.Size = new Size(375, 23);
             TB_InputFile.TabIndex = 0;
             TB_InputFile.TabStop = false;
             // 
@@ -512,7 +521,8 @@
             ResultsWrapper.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             ResultsWrapper.Controls.Add(ResultsContainer);
             ResultsWrapper.Dock = DockStyle.Top;
-            ResultsWrapper.Location = new Point(13, 446);
+            ResultsWrapper.Location = new Point(13, 453);
+            ResultsWrapper.Margin = new Padding(3, 10, 3, 3);
             ResultsWrapper.Name = "ResultsWrapper";
             ResultsWrapper.Size = new Size(508, 64);
             ResultsWrapper.TabIndex = 3;
@@ -530,6 +540,7 @@
             ResultsContainer.Controls.Add(ExecutionTime, 0, 1);
             ResultsContainer.Dock = DockStyle.Fill;
             ResultsContainer.Location = new Point(3, 19);
+            ResultsContainer.Margin = new Padding(0);
             ResultsContainer.Name = "ResultsContainer";
             ResultsContainer.RowCount = 2;
             ResultsContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
@@ -542,7 +553,8 @@
             ExecutionTimeLabel.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             ExecutionTimeLabel.AutoSize = true;
             ExecutionTimeLabel.Font = new Font("Segoe UI", 10F);
-            ExecutionTimeLabel.Location = new Point(3, 2);
+            ExecutionTimeLabel.Location = new Point(0, 2);
+            ExecutionTimeLabel.Margin = new Padding(0);
             ExecutionTimeLabel.Name = "ExecutionTimeLabel";
             ExecutionTimeLabel.Size = new Size(101, 19);
             ExecutionTimeLabel.TabIndex = 0;
@@ -563,9 +575,9 @@
             // 
             Status.AutoSize = true;
             Status.Dock = DockStyle.Fill;
-            Status.Location = new Point(13, 513);
+            Status.Location = new Point(13, 520);
             Status.Name = "Status";
-            Status.Size = new Size(508, 64);
+            Status.Size = new Size(508, 57);
             Status.TabIndex = 2;
             Status.Text = "Status: Choose file to encrypt";
             Status.TextAlign = ContentAlignment.BottomLeft;
@@ -658,5 +670,6 @@
         private Label Status;
         private Label ImplementationLabel;
         private ToolTip AutoSelectTip;
+        private Button button1;
     }
 }
