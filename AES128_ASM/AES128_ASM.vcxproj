@@ -168,6 +168,7 @@
   </ItemGroup>
   <ItemGroup>
     <MASM Include="AES128.asm" />
+    <MASM Include="AES128_AESNI.asm" />
   </ItemGroup>
   <ItemGroup>
     <None Include="AES128_ASM.def" />

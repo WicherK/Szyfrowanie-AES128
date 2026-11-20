@@ -23,6 +23,9 @@
     <MASM Include="AES128.asm">
       <Filter>Source Files</Filter>
     </MASM>
+    <MASM Include="AES128_AESNI.asm">
+      <Filter>Source Files</Filter>
+    </MASM>
   </ItemGroup>
   <ItemGroup>
     <None Include="AES128_ASM.def">

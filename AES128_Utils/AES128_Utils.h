@@ -11,16 +11,7 @@
 
 extern "C"
 {
-    AES128_UTILS_API int Utils_CryptCTRParallel(
-        uint8_t* data,
-        size_t dataSize,
-        const uint8_t* roundKeys,
-        const uint8_t* initialCounter,
-        unsigned int threadCount,
-        int implementation
-    );
-
-    AES128_UTILS_API int Utils_GenerateInitialCounter(
-        uint8_t* initialCounter
-    );
+    AES128_UTILS_API int Utils_CryptCTRParallel(uint8_t* data, size_t dataSize, const uint8_t* roundKeys, const uint8_t* initialCounter, unsigned int threadCount, int implementation);
+    AES128_UTILS_API int Utils_GenerateInitialCounter(uint8_t* initialCounter);
+    AES128_UTILS_API int Utils_IsAESNISupported();
 }

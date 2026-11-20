@@ -24,6 +24,10 @@ int Utils_CryptCTRParallel(
             cryptFunction = ASM_CryptCTR;
             break;
 
+        case 2:
+            cryptFunction = ASM_AESNI_CryptCTR;
+            break;
+
         default:
             return 0;
     }

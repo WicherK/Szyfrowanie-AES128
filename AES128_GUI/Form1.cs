@@ -22,6 +22,19 @@ namespace AES128_GUI
             // Set default selected index for combo list
             CB_EncryptionSettings.SelectedIndex = 0;
 
+            // Configure available implementations
+            CB_EncryptionSettings.Items.Clear();
+
+            CB_EncryptionSettings.Items.Add("C++");
+            CB_EncryptionSettings.Items.Add("ASM");
+
+            if (Utils_IsAESNISupported() == 1)
+            {
+                CB_EncryptionSettings.Items.Add("ASM (AES-NI)");
+            }
+
+            CB_EncryptionSettings.SelectedIndex = 0;
+
             // Set default thread count
             SetDefaultThreadCount();
 
@@ -136,10 +149,7 @@ namespace AES128_GUI
                 string sourceFile = inputFile;
 
                 // Prepare output file path
-                string outputFile = Path.Combine(
-                    outPutDir,
-                    Path.GetFileName(sourceFile) + ".enc"
-                );
+                string outputFile = Path.Combine(outPutDir, Path.GetFileName(sourceFile) + ".enc");
 
                 // Confirm overwrite
                 if (!ConfirmOverwrite(outputFile))
@@ -222,10 +232,7 @@ namespace AES128_GUI
                 string sourceFile = inputFile;
 
                 // Prepare output file path
-                string outputFile = Path.Combine(
-                    outPutDir,
-                    Path.GetFileNameWithoutExtension(sourceFile)
-                );
+                string outputFile = Path.Combine(outPutDir, Path.GetFileNameWithoutExtension(sourceFile));
 
                 // Confirm overwrite
                 if (!ConfirmOverwrite(outputFile))
@@ -283,14 +290,7 @@ namespace AES128_GUI
             // Start measuring encryption time
             Stopwatch stopwatch = Stopwatch.StartNew();
 
-            int result = Utils_CryptCTRParallel(
-                data,
-                (nuint)data.Length,
-                roundKeys,
-                initialCounter,
-                threadCount,
-                implementation
-            );
+            int result = Utils_CryptCTRParallel(data, (nuint)data.Length, roundKeys, initialCounter, threadCount, implementation);
 
             stopwatch.Stop();
 
@@ -300,8 +300,7 @@ namespace AES128_GUI
             }
 
             // Save initial counter and encrypted data
-            using (FileStream file = new FileStream(
-                outputFile, FileMode.Create, FileAccess.Write))
+            using (FileStream file = new FileStream(outputFile, FileMode.Create, FileAccess.Write))
             {
                 file.Write(initialCounter);
                 file.Write(data);
@@ -334,14 +333,7 @@ namespace AES128_GUI
             // Start measuring decryption time
             Stopwatch stopwatch = Stopwatch.StartNew();
 
-            int result = Utils_CryptCTRParallel(
-                data,
-                (nuint)data.Length,
-                roundKeys,
-                initialCounter,
-                threadCount,
-                implementation
-            );
+            int result = Utils_CryptCTRParallel(data, (nuint)data.Length, roundKeys, initialCounter, threadCount, implementation);
 
             stopwatch.Stop();
 
@@ -351,8 +343,7 @@ namespace AES128_GUI
             }
 
             // Save decrypted data
-            using (FileStream file = new FileStream(
-                outputFile, FileMode.Create, FileAccess.Write))
+            using (FileStream file = new FileStream(outputFile, FileMode.Create, FileAccess.Write))
             {
                 file.Write(data);
             }
@@ -381,6 +372,9 @@ namespace AES128_GUI
             [Out] byte[] roundKeys
         );
 
+        [DllImport("AES128_Utils.dll", ExactSpelling = true)]
+        public static extern int Utils_IsAESNISupported();
+
         private void BTN_ImportKey_Click(object sender, EventArgs e)
         {
             if (KeyDialog.ShowDialog(this) != DialogResult.OK)
@@ -393,8 +387,7 @@ namespace AES128_GUI
                 string filePath = KeyDialog.FileName;
 
                 // Validate file extension
-                if (!Path.GetExtension(filePath).Equals(
-                    ".key", StringComparison.OrdinalIgnoreCase))
+                if (!Path.GetExtension(filePath).Equals(".key", StringComparison.OrdinalIgnoreCase))
                 {
                     SetStatus("Invalid key file extension.");
                     return;

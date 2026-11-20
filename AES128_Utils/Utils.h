@@ -188,3 +188,12 @@ inline double BenchmarkCryptCTRParallel(uint8_t* data, size_t dataSize, const ui
 
     return elapsedTime;
 }
+
+inline int Utils_IsAESNISupported()
+{
+    int cpuInfo[4] = {};
+
+    __cpuid(cpuInfo, 1);
+
+    return (cpuInfo[2] & (1 << 25)) != 0;
+}

@@ -3,3 +3,5 @@ LIBRARY AES128_ASM
 EXPORTS
     ASM_Cipher
     ASM_CryptCTR
+    ASM_AESNI_Cipher
+    ASM_AESNI_CryptCTR
