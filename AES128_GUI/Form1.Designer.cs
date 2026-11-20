@@ -33,12 +33,16 @@
             Header = new FlowLayoutPanel();
             HeaderLabel = new Label();
             HeaderLabel2 = new Label();
+            KeyGenerationWrapper = new GroupBox();
+            KeyGenerationContainer = new TableLayoutPanel();
+            TB_Key = new TextBox();
+            BTN_GenerateKey = new Button();
             FileSelectionWrapper = new GroupBox();
             FileSelectionContainer = new TableLayoutPanel();
             OutputFileContainerWrapper = new TableLayoutPanel();
             OutputFileContainer = new TableLayoutPanel();
             TB_OutputFile = new TextBox();
-            button1 = new Button();
+            BTN_OutputDir = new Button();
             OutputFileHeader = new Label();
             InputFileContainerWrapper = new TableLayoutPanel();
             InputFileContainer = new TableLayoutPanel();
@@ -59,15 +63,21 @@
             NumberOfThreadsLabel = new Label();
             NumberOfThreads = new Label();
             BTN_AutoThreads = new Button();
+            EncryptContainer = new TableLayoutPanel();
+            BTN_Encrypt = new Button();
+            BTN_Decrypt = new Button();
             ResultsWrapper = new GroupBox();
             ResultsContainer = new TableLayoutPanel();
             ExecutionTimeLabel = new Label();
             ExecutionTime = new Label();
             Status = new Label();
-            FileDialog = new OpenFileDialog();
+            InputFilesDialog = new OpenFileDialog();
             AutoSelectTip = new ToolTip(components);
+            OutputDirectoryDialog = new FolderBrowserDialog();
             MainContainer.SuspendLayout();
             Header.SuspendLayout();
+            KeyGenerationWrapper.SuspendLayout();
+            KeyGenerationContainer.SuspendLayout();
             FileSelectionWrapper.SuspendLayout();
             FileSelectionContainer.SuspendLayout();
             OutputFileContainerWrapper.SuspendLayout();
@@ -81,6 +91,7 @@
             ThreadsSliderLabelsContainer.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)ThreadsSlider).BeginInit();
             ThreadsInfoContainer.SuspendLayout();
+            EncryptContainer.SuspendLayout();
             ResultsWrapper.SuspendLayout();
             ResultsContainer.SuspendLayout();
             SuspendLayout();
@@ -90,16 +101,19 @@
             MainContainer.ColumnCount = 1;
             MainContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 20F));
             MainContainer.Controls.Add(Header, 0, 0);
-            MainContainer.Controls.Add(FileSelectionWrapper, 0, 1);
-            MainContainer.Controls.Add(EncryptionMethodsWrapper, 0, 2);
-            MainContainer.Controls.Add(ThreadsWrapper, 0, 3);
-            MainContainer.Controls.Add(ResultsWrapper, 0, 4);
-            MainContainer.Controls.Add(Status, 0, 5);
+            MainContainer.Controls.Add(KeyGenerationWrapper, 0, 1);
+            MainContainer.Controls.Add(FileSelectionWrapper, 0, 2);
+            MainContainer.Controls.Add(EncryptionMethodsWrapper, 0, 3);
+            MainContainer.Controls.Add(ThreadsWrapper, 0, 4);
+            MainContainer.Controls.Add(EncryptContainer, 0, 5);
+            MainContainer.Controls.Add(ResultsWrapper, 0, 6);
+            MainContainer.Controls.Add(Status, 0, 7);
             MainContainer.Dock = DockStyle.Fill;
             MainContainer.Location = new Point(0, 0);
             MainContainer.Name = "MainContainer";
             MainContainer.Padding = new Padding(10);
-            MainContainer.RowCount = 6;
+            MainContainer.RowCount = 8;
+            MainContainer.RowStyles.Add(new RowStyle());
             MainContainer.RowStyles.Add(new RowStyle());
             MainContainer.RowStyles.Add(new RowStyle());
             MainContainer.RowStyles.Add(new RowStyle());
@@ -107,7 +121,8 @@
             MainContainer.RowStyles.Add(new RowStyle());
             MainContainer.RowStyles.Add(new RowStyle());
             MainContainer.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
-            MainContainer.Size = new Size(534, 587);
+            MainContainer.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+            MainContainer.Size = new Size(534, 678);
             MainContainer.TabIndex = 0;
             // 
             // Header
@@ -146,12 +161,63 @@
             HeaderLabel2.TabIndex = 1;
             HeaderLabel2.Text = "AES128 - Counter Mode (CTR)";
             // 
+            // KeyGenerationWrapper
+            // 
+            KeyGenerationWrapper.AutoSize = true;
+            KeyGenerationWrapper.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            KeyGenerationWrapper.Controls.Add(KeyGenerationContainer);
+            KeyGenerationWrapper.Dock = DockStyle.Top;
+            KeyGenerationWrapper.Location = new Point(13, 67);
+            KeyGenerationWrapper.Name = "KeyGenerationWrapper";
+            KeyGenerationWrapper.Size = new Size(508, 51);
+            KeyGenerationWrapper.TabIndex = 4;
+            KeyGenerationWrapper.TabStop = false;
+            KeyGenerationWrapper.Text = "Encryption Key (HEX)";
+            // 
+            // KeyGenerationContainer
+            // 
+            KeyGenerationContainer.AutoSize = true;
+            KeyGenerationContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            KeyGenerationContainer.ColumnCount = 2;
+            KeyGenerationContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 75F));
+            KeyGenerationContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            KeyGenerationContainer.Controls.Add(TB_Key, 0, 0);
+            KeyGenerationContainer.Controls.Add(BTN_GenerateKey, 1, 0);
+            KeyGenerationContainer.Dock = DockStyle.Top;
+            KeyGenerationContainer.Location = new Point(3, 19);
+            KeyGenerationContainer.Name = "KeyGenerationContainer";
+            KeyGenerationContainer.RowCount = 1;
+            KeyGenerationContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            KeyGenerationContainer.Size = new Size(502, 29);
+            KeyGenerationContainer.TabIndex = 0;
+            // 
+            // TB_Key
+            // 
+            TB_Key.Dock = DockStyle.Top;
+            TB_Key.Enabled = false;
+            TB_Key.Location = new Point(3, 3);
+            TB_Key.Name = "TB_Key";
+            TB_Key.Size = new Size(370, 23);
+            TB_Key.TabIndex = 0;
+            TB_Key.TabStop = false;
+            // 
+            // BTN_GenerateKey
+            // 
+            BTN_GenerateKey.Dock = DockStyle.Top;
+            BTN_GenerateKey.Location = new Point(379, 3);
+            BTN_GenerateKey.Name = "BTN_GenerateKey";
+            BTN_GenerateKey.Size = new Size(120, 23);
+            BTN_GenerateKey.TabIndex = 1;
+            BTN_GenerateKey.Text = "Generate Key";
+            BTN_GenerateKey.UseVisualStyleBackColor = true;
+            BTN_GenerateKey.Click += BTN_GenerateKey_Click;
+            // 
             // FileSelectionWrapper
             // 
             FileSelectionWrapper.AutoSize = true;
             FileSelectionWrapper.Controls.Add(FileSelectionContainer);
             FileSelectionWrapper.Dock = DockStyle.Top;
-            FileSelectionWrapper.Location = new Point(10, 74);
+            FileSelectionWrapper.Location = new Point(10, 131);
             FileSelectionWrapper.Margin = new Padding(0, 10, 0, 0);
             FileSelectionWrapper.Name = "FileSelectionWrapper";
             FileSelectionWrapper.Size = new Size(514, 122);
@@ -205,7 +271,7 @@
             OutputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 75F));
             OutputFileContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
             OutputFileContainer.Controls.Add(TB_OutputFile, 0, 0);
-            OutputFileContainer.Controls.Add(button1, 1, 0);
+            OutputFileContainer.Controls.Add(BTN_OutputDir, 1, 0);
             OutputFileContainer.Dock = DockStyle.Fill;
             OutputFileContainer.Location = new Point(0, 21);
             OutputFileContainer.Margin = new Padding(0);
@@ -226,15 +292,16 @@
             TB_OutputFile.TabIndex = 0;
             TB_OutputFile.TabStop = false;
             // 
-            // button1
+            // BTN_OutputDir
             // 
-            button1.Dock = DockStyle.Fill;
-            button1.Location = new Point(384, 3);
-            button1.Name = "button1";
-            button1.Size = new Size(121, 23);
-            button1.TabIndex = 1;
-            button1.Text = "Choose output...";
-            button1.UseVisualStyleBackColor = true;
+            BTN_OutputDir.Dock = DockStyle.Fill;
+            BTN_OutputDir.Location = new Point(384, 3);
+            BTN_OutputDir.Name = "BTN_OutputDir";
+            BTN_OutputDir.Size = new Size(121, 23);
+            BTN_OutputDir.TabIndex = 1;
+            BTN_OutputDir.Text = "Choose output...";
+            BTN_OutputDir.UseVisualStyleBackColor = true;
+            BTN_OutputDir.Click += BTN_OutputDir_Click;
             // 
             // OutputFileHeader
             // 
@@ -266,7 +333,6 @@
             InputFileContainerWrapper.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
             InputFileContainerWrapper.Size = new Size(508, 50);
             InputFileContainerWrapper.TabIndex = 1;
-            InputFileContainerWrapper.Paint += InputFileContainerWrapper_Paint;
             // 
             // InputFileContainer
             // 
@@ -295,6 +361,7 @@
             BTN_ChooseFile.TabIndex = 1;
             BTN_ChooseFile.Text = "Choose file...";
             BTN_ChooseFile.UseVisualStyleBackColor = true;
+            BTN_ChooseFile.Click += BTN_ChooseFile_Click;
             // 
             // TB_InputFile
             // 
@@ -326,7 +393,7 @@
             EncryptionMethodsWrapper.Controls.Add(CB_EncryptionSettings);
             EncryptionMethodsWrapper.Controls.Add(ImplementationLabel);
             EncryptionMethodsWrapper.Dock = DockStyle.Top;
-            EncryptionMethodsWrapper.Location = new Point(13, 206);
+            EncryptionMethodsWrapper.Location = new Point(13, 263);
             EncryptionMethodsWrapper.Margin = new Padding(3, 10, 3, 3);
             EncryptionMethodsWrapper.Name = "EncryptionMethodsWrapper";
             EncryptionMethodsWrapper.Padding = new Padding(6);
@@ -362,7 +429,7 @@
             ThreadsWrapper.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             ThreadsWrapper.Controls.Add(ThreadsContainerHorizontal);
             ThreadsWrapper.Dock = DockStyle.Top;
-            ThreadsWrapper.Location = new Point(13, 285);
+            ThreadsWrapper.Location = new Point(13, 342);
             ThreadsWrapper.Margin = new Padding(3, 10, 3, 3);
             ThreadsWrapper.Name = "ThreadsWrapper";
             ThreadsWrapper.Padding = new Padding(6);
@@ -407,7 +474,6 @@
             ThreadsContainer.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
             ThreadsContainer.Size = new Size(490, 71);
             ThreadsContainer.TabIndex = 1;
-            ThreadsContainer.Paint += ThreadsContainer_Paint;
             // 
             // ThreadsSliderLabelsContainer
             // 
@@ -515,13 +581,61 @@
             AutoSelectTip.SetToolTip(BTN_AutoThreads, "Program will automatically choose max available threads for your PC");
             BTN_AutoThreads.UseVisualStyleBackColor = true;
             // 
+            // EncryptContainer
+            // 
+            EncryptContainer.AutoSize = true;
+            EncryptContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            EncryptContainer.ColumnCount = 2;
+            EncryptContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            EncryptContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            EncryptContainer.Controls.Add(BTN_Encrypt, 1, 0);
+            EncryptContainer.Controls.Add(BTN_Decrypt, 0, 0);
+            EncryptContainer.Dock = DockStyle.Top;
+            EncryptContainer.Location = new Point(10, 510);
+            EncryptContainer.Margin = new Padding(0, 10, 0, 0);
+            EncryptContainer.Name = "EncryptContainer";
+            EncryptContainer.Padding = new Padding(3);
+            EncryptContainer.RowCount = 1;
+            EncryptContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            EncryptContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            EncryptContainer.Size = new Size(514, 48);
+            EncryptContainer.TabIndex = 1;
+            // 
+            // BTN_Encrypt
+            // 
+            BTN_Encrypt.Dock = DockStyle.Fill;
+            BTN_Encrypt.Location = new Point(257, 3);
+            BTN_Encrypt.Margin = new Padding(0);
+            BTN_Encrypt.MinimumSize = new Size(0, 35);
+            BTN_Encrypt.Name = "BTN_Encrypt";
+            BTN_Encrypt.Padding = new Padding(0, 0, 1, 0);
+            BTN_Encrypt.Size = new Size(254, 42);
+            BTN_Encrypt.TabIndex = 5;
+            BTN_Encrypt.Text = "Encrypt File";
+            BTN_Encrypt.UseVisualStyleBackColor = true;
+            BTN_Encrypt.Click += BTN_Encrypt_Click;
+            // 
+            // BTN_Decrypt
+            // 
+            BTN_Decrypt.Dock = DockStyle.Fill;
+            BTN_Decrypt.Location = new Point(3, 3);
+            BTN_Decrypt.Margin = new Padding(0);
+            BTN_Decrypt.MinimumSize = new Size(0, 35);
+            BTN_Decrypt.Name = "BTN_Decrypt";
+            BTN_Decrypt.Padding = new Padding(1, 0, 0, 0);
+            BTN_Decrypt.Size = new Size(254, 42);
+            BTN_Decrypt.TabIndex = 6;
+            BTN_Decrypt.Text = "Decrypt File";
+            BTN_Decrypt.UseVisualStyleBackColor = true;
+            BTN_Decrypt.Click += BTN_Decrypt_Click;
+            // 
             // ResultsWrapper
             // 
             ResultsWrapper.AutoSize = true;
             ResultsWrapper.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             ResultsWrapper.Controls.Add(ResultsContainer);
             ResultsWrapper.Dock = DockStyle.Top;
-            ResultsWrapper.Location = new Point(13, 453);
+            ResultsWrapper.Location = new Point(13, 568);
             ResultsWrapper.Margin = new Padding(3, 10, 3, 3);
             ResultsWrapper.Name = "ResultsWrapper";
             ResultsWrapper.Size = new Size(508, 64);
@@ -574,32 +688,37 @@
             // Status
             // 
             Status.AutoSize = true;
-            Status.Dock = DockStyle.Fill;
-            Status.Location = new Point(13, 520);
+            Status.Dock = DockStyle.Bottom;
+            Status.Location = new Point(13, 653);
+            Status.Margin = new Padding(3, 10, 3, 0);
             Status.Name = "Status";
-            Status.Size = new Size(508, 57);
+            Status.Size = new Size(508, 15);
             Status.TabIndex = 2;
             Status.Text = "Status: Choose file to encrypt";
             Status.TextAlign = ContentAlignment.BottomLeft;
             // 
-            // FileDialog
+            // InputFilesDialog
             // 
-            FileDialog.FileName = "openFileDialog1";
+            InputFilesDialog.FileName = "openFileDialog1";
             // 
             // AES128_GUI
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.FromArgb(243, 243, 243);
-            ClientSize = new Size(534, 587);
+            ClientSize = new Size(534, 678);
             Controls.Add(MainContainer);
-            MinimumSize = new Size(550, 626);
+            MinimumSize = new Size(550, 717);
             Name = "AES128_GUI";
             Text = "AES128 - File encryption";
             MainContainer.ResumeLayout(false);
             MainContainer.PerformLayout();
             Header.ResumeLayout(false);
             Header.PerformLayout();
+            KeyGenerationWrapper.ResumeLayout(false);
+            KeyGenerationWrapper.PerformLayout();
+            KeyGenerationContainer.ResumeLayout(false);
+            KeyGenerationContainer.PerformLayout();
             FileSelectionWrapper.ResumeLayout(false);
             FileSelectionWrapper.PerformLayout();
             FileSelectionContainer.ResumeLayout(false);
@@ -625,6 +744,7 @@
             ((System.ComponentModel.ISupportInitialize)ThreadsSlider).EndInit();
             ThreadsInfoContainer.ResumeLayout(false);
             ThreadsInfoContainer.PerformLayout();
+            EncryptContainer.ResumeLayout(false);
             ResultsWrapper.ResumeLayout(false);
             ResultsWrapper.PerformLayout();
             ResultsContainer.ResumeLayout(false);
@@ -639,7 +759,7 @@
         private Label HeaderLabel;
         private Label HeaderLabel2;
         private GroupBox FileSelectionWrapper;
-        private OpenFileDialog FileDialog;
+        private OpenFileDialog InputFilesDialog;
         private TableLayoutPanel FileSelectionContainer;
         private TableLayoutPanel InputFileContainer;
         private TextBox TB_InputFile;
@@ -670,6 +790,14 @@
         private Label Status;
         private Label ImplementationLabel;
         private ToolTip AutoSelectTip;
-        private Button button1;
+        private Button BTN_OutputDir;
+        private GroupBox KeyGenerationWrapper;
+        private TableLayoutPanel KeyGenerationContainer;
+        private TextBox TB_Key;
+        private Button BTN_GenerateKey;
+        private FolderBrowserDialog OutputDirectoryDialog;
+        private Button BTN_Encrypt;
+        private TableLayoutPanel EncryptContainer;
+        private Button BTN_Decrypt;
     }
 }

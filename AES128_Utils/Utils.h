@@ -175,3 +175,16 @@ inline void CryptCTRParallel(uint8_t* data, size_t dataSize, const uint8_t* roun
         thread.join();
     }
 }
+
+inline double BenchmarkCryptCTRParallel(uint8_t* data, size_t dataSize, const uint8_t* roundKeys, const uint8_t* initialCounter, unsigned int threadCount, CryptCTRFunction cryptFunction)
+{
+    auto start = std::chrono::steady_clock::now();
+
+    CryptCTRParallel(data, dataSize, roundKeys, initialCounter, threadCount, cryptFunction);
+
+    auto end = std::chrono::steady_clock::now();
+
+    double elapsedTime = std::chrono::duration<double, std::milli>(end - start).count();
+
+    return elapsedTime;
+}
