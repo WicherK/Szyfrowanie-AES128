@@ -37,6 +37,8 @@
             KeyGenerationContainer = new TableLayoutPanel();
             TB_Key = new TextBox();
             BTN_GenerateKey = new Button();
+            BTN_ImportKey = new Button();
+            DumpKey = new Button();
             FileSelectionWrapper = new GroupBox();
             FileSelectionContainer = new TableLayoutPanel();
             OutputFileContainerWrapper = new TableLayoutPanel();
@@ -74,6 +76,8 @@
             InputFilesDialog = new OpenFileDialog();
             AutoSelectTip = new ToolTip(components);
             OutputDirectoryDialog = new FolderBrowserDialog();
+            KeyDialog = new OpenFileDialog();
+            DumpKeyDialog = new SaveFileDialog();
             MainContainer.SuspendLayout();
             Header.SuspendLayout();
             KeyGenerationWrapper.SuspendLayout();
@@ -178,11 +182,15 @@
             // 
             KeyGenerationContainer.AutoSize = true;
             KeyGenerationContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            KeyGenerationContainer.ColumnCount = 2;
-            KeyGenerationContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 75F));
-            KeyGenerationContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            KeyGenerationContainer.ColumnCount = 4;
+            KeyGenerationContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45.4545441F));
+            KeyGenerationContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18.181818F));
+            KeyGenerationContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18.181818F));
+            KeyGenerationContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18.181818F));
             KeyGenerationContainer.Controls.Add(TB_Key, 0, 0);
             KeyGenerationContainer.Controls.Add(BTN_GenerateKey, 1, 0);
+            KeyGenerationContainer.Controls.Add(BTN_ImportKey, 2, 0);
+            KeyGenerationContainer.Controls.Add(DumpKey, 3, 0);
             KeyGenerationContainer.Dock = DockStyle.Top;
             KeyGenerationContainer.Location = new Point(3, 19);
             KeyGenerationContainer.Name = "KeyGenerationContainer";
@@ -197,20 +205,42 @@
             TB_Key.Enabled = false;
             TB_Key.Location = new Point(3, 3);
             TB_Key.Name = "TB_Key";
-            TB_Key.Size = new Size(370, 23);
+            TB_Key.Size = new Size(222, 23);
             TB_Key.TabIndex = 0;
             TB_Key.TabStop = false;
             // 
             // BTN_GenerateKey
             // 
             BTN_GenerateKey.Dock = DockStyle.Top;
-            BTN_GenerateKey.Location = new Point(379, 3);
+            BTN_GenerateKey.Location = new Point(231, 3);
             BTN_GenerateKey.Name = "BTN_GenerateKey";
-            BTN_GenerateKey.Size = new Size(120, 23);
+            BTN_GenerateKey.Size = new Size(85, 23);
             BTN_GenerateKey.TabIndex = 1;
             BTN_GenerateKey.Text = "Generate Key";
             BTN_GenerateKey.UseVisualStyleBackColor = true;
             BTN_GenerateKey.Click += BTN_GenerateKey_Click;
+            // 
+            // BTN_ImportKey
+            // 
+            BTN_ImportKey.Dock = DockStyle.Fill;
+            BTN_ImportKey.Location = new Point(322, 3);
+            BTN_ImportKey.Name = "BTN_ImportKey";
+            BTN_ImportKey.Size = new Size(85, 23);
+            BTN_ImportKey.TabIndex = 2;
+            BTN_ImportKey.Text = "Import Key...";
+            BTN_ImportKey.UseVisualStyleBackColor = true;
+            BTN_ImportKey.Click += BTN_ImportKey_Click;
+            // 
+            // DumpKey
+            // 
+            DumpKey.Dock = DockStyle.Fill;
+            DumpKey.Location = new Point(413, 3);
+            DumpKey.Name = "DumpKey";
+            DumpKey.Size = new Size(86, 23);
+            DumpKey.TabIndex = 3;
+            DumpKey.Text = "Dump key...";
+            DumpKey.UseVisualStyleBackColor = true;
+            DumpKey.Click += DumpKey_Click;
             // 
             // FileSelectionWrapper
             // 
@@ -701,6 +731,10 @@
             // 
             InputFilesDialog.FileName = "openFileDialog1";
             // 
+            // KeyDialog
+            // 
+            KeyDialog.FileName = "openFileDialog1";
+            // 
             // AES128_GUI
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -799,5 +833,9 @@
         private Button BTN_Encrypt;
         private TableLayoutPanel EncryptContainer;
         private Button BTN_Decrypt;
+        private Button BTN_ImportKey;
+        private Button DumpKey;
+        private OpenFileDialog KeyDialog;
+        private SaveFileDialog DumpKeyDialog;
     }
 }

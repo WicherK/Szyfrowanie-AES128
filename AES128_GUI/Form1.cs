@@ -21,11 +21,27 @@ namespace AES128_GUI
             CB_EncryptionSettings.SelectedIndex = 0;
 
             // Generate AES-128 Key
-            SetKey();
+            SetKey(GenerateKey());
 
-            // Set FileDialog settings
+            // Set InputFileDialog settings
             InputFilesDialog.Multiselect = false;
             InputFilesDialog.FileName = "";
+
+            // Set ImportKeyDialog settings
+            KeyDialog.Title = "Import AES-128 key";
+            KeyDialog.Filter = "AES Key Files (*.key)|*.key";
+            KeyDialog.DefaultExt = "key";
+            KeyDialog.Multiselect = false;
+            KeyDialog.FileName = "";
+
+            // Set DumpKeyDialog settings
+            DumpKeyDialog.Title = "Dump AES-128 key";
+            DumpKeyDialog.Filter = "AES Key Files (*.key)|*.key";
+            DumpKeyDialog.DefaultExt = "key";
+            DumpKeyDialog.AddExtension = true;
+            DumpKeyDialog.OverwritePrompt = true;
+            DumpKeyDialog.CheckPathExists = true;
+            DumpKeyDialog.FileName = "AES128.key";
         }
 
         private void ThreadsSlider_ValueChanged(object sender, EventArgs e)
@@ -35,7 +51,7 @@ namespace AES128_GUI
 
         private void BTN_GenerateKey_Click(object sender, EventArgs e)
         {
-            SetKey();
+            SetKey(GenerateKey());
         }
 
         private byte[] GenerateKey()
@@ -43,12 +59,17 @@ namespace AES128_GUI
             return RandomNumberGenerator.GetBytes(16);
         }
 
-        private void SetKey()
+        private void SetKey(byte[] newKey)
         {
-            key = GenerateKey();
+            if (newKey.Length != 16)
+            {
+                throw new ArgumentException("Invalid AES-128 key.");
+            }
+
+            key = newKey;
+
             KeyExpansion(key, roundKeys);
 
-            // Display key in TextBox
             TB_Key.Text = Convert.ToHexString(key);
         }
 
@@ -104,6 +125,13 @@ namespace AES128_GUI
                 // Prepare output file path
                 string outputFile = Path.Combine(outPutDir, Path.GetFileName(inputFile) + ".enc");
 
+                // Confirm file overwrite
+                if (!ConfirmOverwrite(outputFile))
+                {
+                    SetStatus("Encryption cancelled.");
+                    return;
+                }
+
                 // Encrypt file
                 double elapsedTime = EncryptFile(inputFile, outputFile, threadCount, implementation);
 
@@ -155,6 +183,13 @@ namespace AES128_GUI
 
                 // Remove .enc extension
                 string outputFile = Path.Combine(outPutDir, Path.GetFileNameWithoutExtension(inputFile));
+
+                // Confirm file overwrite
+                if (!ConfirmOverwrite(outputFile))
+                {
+                    SetStatus("Encryption cancelled.");
+                    return;
+                }
 
                 // Decrypt file
                 double elapsedTime = DecryptFile(
@@ -213,7 +248,7 @@ namespace AES128_GUI
 
             // Save initial counter and encrypted data
             using (FileStream file = new FileStream(
-                outputFile, FileMode.CreateNew, FileAccess.Write))
+                outputFile, FileMode.Create, FileAccess.Write))
             {
                 file.Write(initialCounter);
                 file.Write(data);
@@ -264,7 +299,7 @@ namespace AES128_GUI
 
             // Save decrypted data
             using (FileStream file = new FileStream(
-                outputFile, FileMode.CreateNew, FileAccess.Write))
+                outputFile, FileMode.Create, FileAccess.Write))
             {
                 file.Write(data);
             }
@@ -292,5 +327,116 @@ namespace AES128_GUI
             [In] byte[] key,
             [Out] byte[] roundKeys
         );
+
+        private void BTN_ImportKey_Click(object sender, EventArgs e)
+        {
+            if (KeyDialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                string filePath = KeyDialog.FileName;
+
+                // Validate file extension
+                if (!Path.GetExtension(filePath).Equals(
+                    ".key", StringComparison.OrdinalIgnoreCase))
+                {
+                    SetStatus("Invalid key file extension.");
+                    return;
+                }
+
+                // Read key from file
+                string importedKey = File.ReadAllText(filePath).Trim();
+
+                // Validate AES-128 key
+                if (!IsValidKey(importedKey))
+                {
+                    SetStatus("Invalid AES-128 key.");
+                    return;
+                }
+
+                // Convert HEX string to bytes and set key
+                SetKey(Convert.FromHexString(importedKey));
+
+                SetStatus("Successfully imported key.");
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Key import error: " + ex.Message);
+            }
+        }
+
+        private bool IsValidKey(string key)
+        {
+            if (key.Length != 32)
+            {
+                return false;
+            }
+
+            foreach (char c in key)
+            {
+                if (!Uri.IsHexDigit(c))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void DumpKey_Click(object sender, EventArgs e)
+        {
+            if (DumpKeyDialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                string filePath = DumpKeyDialog.FileName;
+
+                // Validate file extension
+                if (!Path.GetExtension(filePath).Equals(".key", StringComparison.OrdinalIgnoreCase))
+                {
+                    SetStatus("Invalid key file extension.");
+                    return;
+                }
+
+                // Convert AES key to HEX string
+                string keyHex = Convert.ToHexString(key);
+
+                // Save key to file
+                File.WriteAllText(filePath, keyHex);
+
+                SetStatus("Successfully exported key.");
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Key export error: " + ex.Message);
+            }
+        }
+
+        private bool ConfirmOverwrite(string outputFile)
+        {
+            // Check if output file already exists
+            if (!File.Exists(outputFile))
+            {
+                return true;
+            }
+
+            DialogResult result = MessageBox.Show(
+                this,
+                $"The file \"{Path.GetFileName(outputFile)}\" already exists.\n\n" +
+                "Do you want to overwrite it?",
+                "Confirm overwrite",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2
+            );
+
+            return result == DialogResult.Yes;
+        }
     }
 }
