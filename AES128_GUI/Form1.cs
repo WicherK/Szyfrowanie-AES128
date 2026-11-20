@@ -13,12 +13,17 @@ namespace AES128_GUI
         private string inputFile = string.Empty;
         private string outPutDir = string.Empty;
 
+        private bool isProcessing = false;
+
         public AES128_GUI()
         {
             InitializeComponent();
 
             // Set default selected index for combo list
             CB_EncryptionSettings.SelectedIndex = 0;
+
+            // Set default thread count
+            SetDefaultThreadCount();
 
             // Generate AES-128 Key
             SetKey(GenerateKey());
@@ -93,8 +98,13 @@ namespace AES128_GUI
             }
         }
 
-        private void BTN_Encrypt_Click(object sender, EventArgs e)
+        private async void BTN_Encrypt_Click(object sender, EventArgs e)
         {
+            if (isProcessing)
+            {
+                return;
+            }
+
             // Validate input file
             if (!File.Exists(inputFile))
             {
@@ -110,7 +120,7 @@ namespace AES128_GUI
             }
 
             // Validate AES-128 key
-            if (TB_Key.Text.Trim().Length != 32)
+            if (!IsValidKey(TB_Key.Text.Trim()))
             {
                 MessageBox.Show("Invalid AES-128 key.");
                 return;
@@ -122,30 +132,57 @@ namespace AES128_GUI
                 uint threadCount = (uint)ThreadsSlider.Value;
                 int implementation = CB_EncryptionSettings.SelectedIndex;
 
-                // Prepare output file path
-                string outputFile = Path.Combine(outPutDir, Path.GetFileName(inputFile) + ".enc");
+                // Store input file path
+                string sourceFile = inputFile;
 
-                // Confirm file overwrite
+                // Prepare output file path
+                string outputFile = Path.Combine(
+                    outPutDir,
+                    Path.GetFileName(sourceFile) + ".enc"
+                );
+
+                // Confirm overwrite
                 if (!ConfirmOverwrite(outputFile))
                 {
                     SetStatus("Encryption cancelled.");
                     return;
                 }
 
-                // Encrypt file
-                double elapsedTime = EncryptFile(inputFile, outputFile, threadCount, implementation);
+                // Disable controls
+                SetProcessingState(true);
 
-                ExecutionTime.Text = elapsedTime.ToString() + "ms";
+                ExecutionTime.Text = "-";
+                SetStatus("Encrypting file...");
+
+                // Run encryption on a worker thread
+                double elapsedTime = await Task.Run(() =>
+                {
+                    return EncryptFile(sourceFile, outputFile, threadCount, implementation);
+                });
+
+                // Update GUI
+                ExecutionTime.Text = $"{elapsedTime:F3} ms";
+
                 SetStatus("Successfully encrypted file.");
             }
             catch (Exception ex)
             {
-                SetStatus("Encryption error." + ex.Message);
+                SetStatus("Encryption error: " + ex.Message);
+            }
+            finally
+            {
+                // Restore controls
+                SetProcessingState(false);
             }
         }
 
-        private void BTN_Decrypt_Click(object sender, EventArgs e)
+        private async void BTN_Decrypt_Click(object sender, EventArgs e)
         {
+            if (isProcessing)
+            {
+                return;
+            }
+
             // Validate input file
             if (!File.Exists(inputFile))
             {
@@ -169,7 +206,7 @@ namespace AES128_GUI
             }
 
             // Validate AES-128 key
-            if (TB_Key.Text.Trim().Length != 32)
+            if (!IsValidKey(TB_Key.Text.Trim()))
             {
                 MessageBox.Show("Invalid AES-128 key.");
                 return;
@@ -177,28 +214,39 @@ namespace AES128_GUI
 
             try
             {
-                // Get encryption settings
+                // Get decryption settings
                 uint threadCount = (uint)ThreadsSlider.Value;
                 int implementation = CB_EncryptionSettings.SelectedIndex;
 
-                // Remove .enc extension
-                string outputFile = Path.Combine(outPutDir, Path.GetFileNameWithoutExtension(inputFile));
+                // Store input file path
+                string sourceFile = inputFile;
 
-                // Confirm file overwrite
+                // Prepare output file path
+                string outputFile = Path.Combine(
+                    outPutDir,
+                    Path.GetFileNameWithoutExtension(sourceFile)
+                );
+
+                // Confirm overwrite
                 if (!ConfirmOverwrite(outputFile))
                 {
-                    SetStatus("Encryption cancelled.");
+                    SetStatus("Decryption cancelled.");
                     return;
                 }
 
-                // Decrypt file
-                double elapsedTime = DecryptFile(
-                    inputFile,
-                    outputFile,
-                    threadCount,
-                    implementation
-                );
+                // Disable controls
+                SetProcessingState(true);
 
+                ExecutionTime.Text = "-";
+                SetStatus("Decrypting file...");
+
+                // Run decryption on a worker thread
+                double elapsedTime = await Task.Run(() =>
+                {
+                    return DecryptFile(sourceFile, outputFile, threadCount, implementation);
+                });
+
+                // Update GUI
                 ExecutionTime.Text = $"{elapsedTime:F3} ms";
 
                 SetStatus("Successfully decrypted file.");
@@ -206,6 +254,11 @@ namespace AES128_GUI
             catch (Exception ex)
             {
                 SetStatus("Decryption error: " + ex.Message);
+            }
+            finally
+            {
+                // Restore controls
+                SetProcessingState(false);
             }
         }
 
@@ -437,6 +490,53 @@ namespace AES128_GUI
             );
 
             return result == DialogResult.Yes;
+        }
+
+        private void SetDefaultThreadCount()
+        {
+            // Detect logical processors
+            int logicalProcessors = Environment.ProcessorCount;
+
+            // Limit thread count to supported range
+            ThreadsSlider.Value = Math.Clamp(logicalProcessors, 1, 64);
+
+            // Update thread count label
+            NumberOfThreads.Text = ThreadsSlider.Value.ToString();
+        }
+
+        private void BTN_AutoThreads_Click(object sender, EventArgs e)
+        {
+            // Set default thread count
+            SetDefaultThreadCount();
+        }
+
+        private void SetProcessingState(bool processing)
+        {
+            isProcessing = processing;
+
+            // Progress bar animation
+            ProcessingProgressBar.Visible = processing;
+
+            ProcessingProgressBar.Style = processing ? ProgressBarStyle.Marquee : ProgressBarStyle.Blocks;
+
+            ProcessingProgressBar.MarqueeAnimationSpeed = processing ? 30 : 0;
+
+            BTN_Encrypt.Enabled = !processing;
+            BTN_Decrypt.Enabled = !processing;
+
+            BTN_GenerateKey.Enabled = !processing;
+            BTN_ImportKey.Enabled = !processing;
+            DumpKey.Enabled = !processing;
+
+            BTN_ChooseFile.Enabled = !processing;
+            BTN_OutputDir.Enabled = !processing;
+
+            ThreadsSlider.Enabled = !processing;
+            CB_EncryptionSettings.Enabled = !processing;
+
+            TB_Key.ReadOnly = true;
+
+            UseWaitCursor = processing;
         }
     }
 }

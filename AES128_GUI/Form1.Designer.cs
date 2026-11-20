@@ -69,7 +69,7 @@
             BTN_Encrypt = new Button();
             BTN_Decrypt = new Button();
             ResultsWrapper = new GroupBox();
-            ResultsContainer = new TableLayoutPanel();
+            TimeContainer = new TableLayoutPanel();
             ExecutionTimeLabel = new Label();
             ExecutionTime = new Label();
             Status = new Label();
@@ -78,6 +78,8 @@
             OutputDirectoryDialog = new FolderBrowserDialog();
             KeyDialog = new OpenFileDialog();
             DumpKeyDialog = new SaveFileDialog();
+            ResultsContainer = new TableLayoutPanel();
+            ProcessingProgressBar = new ProgressBar();
             MainContainer.SuspendLayout();
             Header.SuspendLayout();
             KeyGenerationWrapper.SuspendLayout();
@@ -97,6 +99,7 @@
             ThreadsInfoContainer.SuspendLayout();
             EncryptContainer.SuspendLayout();
             ResultsWrapper.SuspendLayout();
+            TimeContainer.SuspendLayout();
             ResultsContainer.SuspendLayout();
             SuspendLayout();
             // 
@@ -610,6 +613,7 @@
             BTN_AutoThreads.Text = "Auto select";
             AutoSelectTip.SetToolTip(BTN_AutoThreads, "Program will automatically choose max available threads for your PC");
             BTN_AutoThreads.UseVisualStyleBackColor = true;
+            BTN_AutoThreads.Click += BTN_AutoThreads_Click;
             // 
             // EncryptContainer
             // 
@@ -673,43 +677,43 @@
             ResultsWrapper.TabStop = false;
             ResultsWrapper.Text = "Results";
             // 
-            // ResultsContainer
+            // TimeContainer
             // 
-            ResultsContainer.AutoSize = true;
-            ResultsContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            ResultsContainer.ColumnCount = 1;
-            ResultsContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            ResultsContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            ResultsContainer.Controls.Add(ExecutionTimeLabel, 0, 0);
-            ResultsContainer.Controls.Add(ExecutionTime, 0, 1);
-            ResultsContainer.Dock = DockStyle.Fill;
-            ResultsContainer.Location = new Point(3, 19);
-            ResultsContainer.Margin = new Padding(0);
-            ResultsContainer.Name = "ResultsContainer";
-            ResultsContainer.RowCount = 2;
-            ResultsContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            ResultsContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            ResultsContainer.Size = new Size(502, 42);
-            ResultsContainer.TabIndex = 0;
+            TimeContainer.AutoSize = true;
+            TimeContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            TimeContainer.ColumnCount = 2;
+            TimeContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            TimeContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            TimeContainer.Controls.Add(ExecutionTimeLabel, 0, 0);
+            TimeContainer.Controls.Add(ExecutionTime, 1, 0);
+            TimeContainer.Dock = DockStyle.Fill;
+            TimeContainer.Location = new Point(0, 0);
+            TimeContainer.Margin = new Padding(0);
+            TimeContainer.Name = "TimeContainer";
+            TimeContainer.RowCount = 1;
+            TimeContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            TimeContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            TimeContainer.Size = new Size(502, 21);
+            TimeContainer.TabIndex = 0;
             // 
             // ExecutionTimeLabel
             // 
-            ExecutionTimeLabel.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             ExecutionTimeLabel.AutoSize = true;
+            ExecutionTimeLabel.Dock = DockStyle.Left;
             ExecutionTimeLabel.Font = new Font("Segoe UI", 10F);
-            ExecutionTimeLabel.Location = new Point(0, 2);
+            ExecutionTimeLabel.Location = new Point(0, 0);
             ExecutionTimeLabel.Margin = new Padding(0);
             ExecutionTimeLabel.Name = "ExecutionTimeLabel";
-            ExecutionTimeLabel.Size = new Size(101, 19);
+            ExecutionTimeLabel.Size = new Size(101, 21);
             ExecutionTimeLabel.TabIndex = 0;
             ExecutionTimeLabel.Text = "Execution time:";
             // 
             // ExecutionTime
             // 
-            ExecutionTime.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
             ExecutionTime.AutoSize = true;
+            ExecutionTime.Dock = DockStyle.Right;
             ExecutionTime.Font = new Font("Segoe UI", 12F);
-            ExecutionTime.Location = new Point(230, 21);
+            ExecutionTime.Location = new Point(458, 0);
             ExecutionTime.Name = "ExecutionTime";
             ExecutionTime.Size = new Size(41, 21);
             ExecutionTime.TabIndex = 1;
@@ -734,6 +738,36 @@
             // KeyDialog
             // 
             KeyDialog.FileName = "openFileDialog1";
+            // 
+            // ResultsContainer
+            // 
+            ResultsContainer.AutoSize = true;
+            ResultsContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            ResultsContainer.ColumnCount = 1;
+            ResultsContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            ResultsContainer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            ResultsContainer.Controls.Add(TimeContainer, 0, 0);
+            ResultsContainer.Controls.Add(ProcessingProgressBar, 0, 1);
+            ResultsContainer.Dock = DockStyle.Top;
+            ResultsContainer.Location = new Point(3, 19);
+            ResultsContainer.Name = "ResultsContainer";
+            ResultsContainer.RowCount = 2;
+            ResultsContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            ResultsContainer.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            ResultsContainer.Size = new Size(502, 42);
+            ResultsContainer.TabIndex = 1;
+            // 
+            // ProcessingProgressBar
+            // 
+            ProcessingProgressBar.Dock = DockStyle.Fill;
+            ProcessingProgressBar.Location = new Point(0, 21);
+            ProcessingProgressBar.Margin = new Padding(0);
+            ProcessingProgressBar.MarqueeAnimationSpeed = 30;
+            ProcessingProgressBar.Name = "ProcessingProgressBar";
+            ProcessingProgressBar.Size = new Size(502, 21);
+            ProcessingProgressBar.Style = ProgressBarStyle.Marquee;
+            ProcessingProgressBar.TabIndex = 1;
+            ProcessingProgressBar.Visible = false;
             // 
             // AES128_GUI
             // 
@@ -781,6 +815,8 @@
             EncryptContainer.ResumeLayout(false);
             ResultsWrapper.ResumeLayout(false);
             ResultsWrapper.PerformLayout();
+            TimeContainer.ResumeLayout(false);
+            TimeContainer.PerformLayout();
             ResultsContainer.ResumeLayout(false);
             ResultsContainer.PerformLayout();
             ResumeLayout(false);
@@ -818,7 +854,7 @@
         private Label label7;
         private Button BTN_AutoThreads;
         private GroupBox ResultsWrapper;
-        private TableLayoutPanel ResultsContainer;
+        private TableLayoutPanel TimeContainer;
         private Label ExecutionTimeLabel;
         private Label ExecutionTime;
         private Label Status;
@@ -837,5 +873,7 @@
         private Button DumpKey;
         private OpenFileDialog KeyDialog;
         private SaveFileDialog DumpKeyDialog;
+        private TableLayoutPanel ResultsContainer;
+        private ProgressBar ProcessingProgressBar;
     }
 }
