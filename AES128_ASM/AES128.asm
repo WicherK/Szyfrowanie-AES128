@@ -76,18 +76,19 @@ ASM_AddRoundKey ENDP
 ASM_SubBytes PROC
 
     ; RCX = pointer to state (16 bytes)
+    ; R8D is our index of byte in state
 
-    xor r8d, r8d
-    lea rdx, S_BOX
+    xor r8d, r8d ; now r8d = 0
+    lea rdx, S_BOX ; rdx = address of first element in S_BOX
 
 subbytes_loop:
 
-    movzx eax, byte ptr [rcx + r8]
-    mov al, byte ptr [rdx + rax]
-    mov byte ptr [rcx + r8], al
+    movzx eax, byte ptr [rcx + r8] ; rax = state[i]
+    mov al, byte ptr [rdx + rax] ; al = S_BOX[state[i]]
+    mov byte ptr [rcx + r8], al ; state[i] = al
 
-    inc r8
-    cmp r8, 16
+    inc r8 ; increment index
+    cmp r8, 16 ; if < 16 we continue the loop
     jb subbytes_loop
 
     ret
@@ -119,10 +120,10 @@ MultiplyBy2 PROC
     ; AL = input byte
     ; AL = result
 
-    shl al, 1
-    jnc multiply_done
+    shl al, 1 ; we do shift left by one, it means multiply by 2
+    jnc multiply_done ; JNC = Jump if No Carry. If there was no carry we can end
 
-    xor al, 1Bh
+    xor al, 1Bh ; if there was carry we need to add reduction polynominal in GF(2^8).
 
 multiply_done:
     ret
@@ -131,63 +132,99 @@ MultiplyBy2 ENDP
 
 ASM_MixColumns PROC FRAME
 
-    ; RCX = pointer to AES state (16 bytes)
-
-    ; Reserve shadow space and maintain stack alignment
+    ; Reserve shadow space and align the stack.
     sub rsp, 40
     .allocstack 40
     .endprolog
 
-    xor r8d, r8d                 ; Column offset = 0
+    xor r8d, r8d            ; Column offset = 0
 
 column_loop:
 
-    ; Load original column into registers
+    ; Load the original column bytes.
     mov r9b,  byte ptr [rcx + r8]       ; a0
     mov r10b, byte ptr [rcx + r8 + 1]   ; a1
     mov r11b, byte ptr [rcx + r8 + 2]   ; a2
     mov dl,   byte ptr [rcx + r8 + 3]   ; a3
 
-    ; Calculate t = a0 XOR a1 XOR a2 XOR a3
-    mov al, r9b
-    xor al, r10b
-    xor al, r11b
-    xor al, dl
-    mov ah, al                          ; AH = t
 
-    ; b0 = a0 XOR t XOR xtime(a0 XOR a1)
-    mov al, r9b
-    xor al, r10b
-    call MultiplyBy2
-    xor al, r9b
-    xor al, ah
-    mov byte ptr [rcx + r8], al
+    ; ------------------------------------------------------------------------
+    ; b0 = 02*a0 XOR 03*a1 XOR a2 XOR a3
+    ; ------------------------------------------------------------------------
 
-    ; b1 = a1 XOR t XOR xtime(a1 XOR a2)
+    mov al, r9b
+    call MultiplyBy2        ; AL = 02*a0
+    mov ah, al              ; AH = 02*a0
+
     mov al, r10b
-    xor al, r11b
-    call MultiplyBy2
-    xor al, r10b
-    xor al, ah
-    mov byte ptr [rcx + r8 + 1], al
+    call MultiplyBy2        ; AL = 02*a1
+    xor al, r10b            ; AL = 03*a1
 
-    ; b2 = a2 XOR t XOR xtime(a2 XOR a3)
+    xor al, ah              ; XOR 02*a0
+    xor al, r11b            ; XOR a2
+    xor al, dl              ; XOR a3
+
+    mov byte ptr [rcx + r8], al       ; Store b0
+
+
+    ; ------------------------------------------------------------------------
+    ; b1 = a0 XOR 02*a1 XOR 03*a2 XOR a3
+    ; ------------------------------------------------------------------------
+
+    mov al, r10b
+    call MultiplyBy2        ; AL = 02*a1
+    mov ah, al              ; AH = 02*a1
+
     mov al, r11b
-    xor al, dl
-    call MultiplyBy2
-    xor al, r11b
-    xor al, ah
-    mov byte ptr [rcx + r8 + 2], al
+    call MultiplyBy2        ; AL = 02*a2
+    xor al, r11b            ; AL = 03*a2
 
-    ; b3 = a3 XOR t XOR xtime(a3 XOR a0)
+    xor al, r9b             ; XOR a0
+    xor al, ah              ; XOR 02*a1
+    xor al, dl              ; XOR a3
+
+    mov byte ptr [rcx + r8 + 1], al   ; Store b1
+
+
+    ; ------------------------------------------------------------------------
+    ; b2 = a0 XOR a1 XOR 02*a2 XOR 03*a3
+    ; ------------------------------------------------------------------------
+
+    mov al, r11b
+    call MultiplyBy2        ; AL = 02*a2
+    mov ah, al              ; AH = 02*a2
+
     mov al, dl
-    xor al, r9b
-    call MultiplyBy2
-    xor al, dl
-    xor al, ah
-    mov byte ptr [rcx + r8 + 3], al
+    call MultiplyBy2        ; AL = 02*a3
+    xor al, dl              ; AL = 03*a3
 
-    ; Next column
+    xor al, r9b             ; XOR a0
+    xor al, r10b            ; XOR a1
+    xor al, ah              ; XOR 02*a2
+
+    mov byte ptr [rcx + r8 + 2], al   ; Store b2
+
+
+    ; ------------------------------------------------------------------------
+    ; b3 = 03*a0 XOR a1 XOR a2 XOR 02*a3
+    ; ------------------------------------------------------------------------
+
+    mov al, dl
+    call MultiplyBy2        ; AL = 02*a3
+    mov ah, al              ; AH = 02*a3
+
+    mov al, r9b
+    call MultiplyBy2        ; AL = 02*a0
+    xor al, r9b             ; AL = 03*a0
+
+    xor al, r10b            ; XOR a1
+    xor al, r11b            ; XOR a2
+    xor al, ah              ; XOR 02*a3
+
+    mov byte ptr [rcx + r8 + 3], al   ; Store b3
+
+
+    ; Move to the next column (4 bytes).
     add r8, 4
     cmp r8, 16
     jb column_loop
@@ -285,7 +322,7 @@ ASM_CryptCTR PROC FRAME
     .allocstack 104
     .endprolog
 
-    ; Save arguments
+    ; Save input arguments.
     mov CTR_DATA_PTR, rcx
     mov CTR_DATA_SIZE, rdx
     mov CTR_KEYS_PTR, r8
@@ -299,16 +336,16 @@ ASM_CryptCTR PROC FRAME
 
 ctr_loop:
 
-    ; Check if all data has been processed
+    ; Stop when all bytes have been processed.
     mov rax, CTR_OFFSET
     cmp rax, CTR_DATA_SIZE
     jae ctr_done
 
-    ; Copy counter to keystream buffer
+    ; Copy the counter to the keystream buffer.
     movdqu xmm0, xmmword ptr CTR_COUNTER
     movdqu xmmword ptr CTR_KEYSTREAM, xmm0
 
-    ; Encrypt counter to generate keystream
+    ; Generate keystream by encrypting the counter.
     lea rcx, CTR_KEYSTREAM
     mov rdx, CTR_KEYS_PTR
     call ASM_Cipher
@@ -317,7 +354,7 @@ ctr_loop:
     mov r11, CTR_DATA_SIZE
     sub r11, CTR_OFFSET
 
-    ; Process at most 16 bytes
+    ; Process at most one AES block (16 bytes).
     cmp r11, 16
     jbe ctr_size_ready
     mov r11, 16
@@ -328,8 +365,7 @@ ctr_size_ready:
     mov rdx, CTR_DATA_PTR
     add rdx, CTR_OFFSET
 
-    ; If we have full 16 bytes block we use SIMD XOR all 16 bytes at once
-
+    ; Full blocks use SIMD XOR; partial blocks use scalar XOR.
     cmp r11, 16
     jne ctr_partial_block
 
@@ -365,7 +401,7 @@ ctr_block_done:
     ; Advance offset
     add CTR_OFFSET, r11
 
-    ; Stop if all data has been processed
+    ; Stop if this was the last block.
     mov rax, CTR_OFFSET
     cmp rax, CTR_DATA_SIZE
     jae ctr_done

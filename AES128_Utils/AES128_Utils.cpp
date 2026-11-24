@@ -3,13 +3,7 @@
 #include "AES128.h"
 #include "AES128_ASM.h"
 
-int Utils_CryptCTRParallel(
-    uint8_t* data,
-    size_t dataSize,
-    const uint8_t* roundKeys,
-    const uint8_t* initialCounter,
-    unsigned int threadCount,
-    int implementation)
+int Utils_CryptCTRParallel(uint8_t* data, size_t dataSize, const uint8_t* roundKeys, const uint8_t* initialCounter, unsigned int threadCount, int implementation)
 {
     CryptCTRFunction cryptFunction = nullptr;
 
@@ -33,11 +27,7 @@ int Utils_CryptCTRParallel(
     }
 
     // Validate arguments
-    if (roundKeys == nullptr ||
-        initialCounter == nullptr ||
-        threadCount == 0 ||
-        threadCount > 64 ||
-        (dataSize > 0 && data == nullptr))
+    if (roundKeys == nullptr || initialCounter == nullptr || threadCount == 0 || threadCount > 64 || (dataSize > 0 && data == nullptr))
     {
         return 0;
     }
@@ -49,14 +39,7 @@ int Utils_CryptCTRParallel(
 
     try
     {
-        CryptCTRParallel(
-            data,
-            dataSize,
-            roundKeys,
-            initialCounter,
-            threadCount,
-            cryptFunction
-        );
+        CryptCTRParallel(data, dataSize, roundKeys, initialCounter, threadCount, cryptFunction);
 
         return 1;
     }
@@ -73,8 +56,5 @@ int Utils_GenerateInitialCounter(uint8_t* initialCounter)
         return 0;
     }
 
-    return GenerateInitialCounter(
-        initialCounter,
-        AES_BLOCK_SIZE
-    ) ? 1 : 0;
+    return GenerateInitialCounter(initialCounter, AES_BLOCK_SIZE) ? 1 : 0;
 }
