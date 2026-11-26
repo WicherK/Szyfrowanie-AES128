@@ -1,5 +1,30 @@
 .const
 
+; GF(2^8) reduction constant for all 16 bytes.
+ALIGN 16
+ReductionMask BYTE 16 DUP(1Bh)
+
+; Rotate bytes within each AES column by one position.
+ALIGN 16
+RotateColumn1 BYTE 01h, 02h, 03h, 00h
+              BYTE 05h, 06h, 07h, 04h
+              BYTE 09h, 0Ah, 0Bh, 08h
+              BYTE 0Dh, 0Eh, 0Fh, 0Ch
+
+; Rotate bytes within each AES column by two positions.
+ALIGN 16
+RotateColumn2 BYTE 02h, 03h, 00h, 01h
+              BYTE 06h, 07h, 04h, 05h
+              BYTE 0Ah, 0Bh, 08h, 09h
+              BYTE 0Eh, 0Fh, 0Ch, 0Dh
+
+; Rotate bytes within each AES column by three positions.
+ALIGN 16
+RotateColumn3 BYTE 03h, 00h, 01h, 02h
+              BYTE 07h, 04h, 05h, 06h
+              BYTE 0Bh, 08h, 09h, 0Ah
+              BYTE 0Fh, 0Ch, 0Dh, 0Eh
+
 S_BOX BYTE 063h, 07Ch, 077h, 07Bh, 0F2h, 06Bh, 06Fh, 0C5h
       BYTE 030h, 001h, 067h, 02Bh, 0FEh, 0D7h, 0ABh, 076h
       BYTE 0CAh, 082h, 0C9h, 07Dh, 0FAh, 059h, 047h, 0F0h
@@ -75,21 +100,32 @@ ASM_AddRoundKey ENDP
 
 ASM_SubBytes PROC
 
-    ; RCX = pointer to state (16 bytes)
-    ; R8D is our index of byte in state
+    ; RCX = pointer to AES State (16 bytes)
+    ; RDX = pointer to S-Box lookup table
 
-    xor r8d, r8d ; now r8d = 0
-    lea rdx, S_BOX ; rdx = address of first element in S_BOX
+    lea rdx, S_BOX
 
-subbytes_loop:
+    ; Compile-time byte index
+    i = 0
 
-    movzx eax, byte ptr [rcx + r8] ; rax = state[i]
-    mov al, byte ptr [rdx + rax] ; al = S_BOX[state[i]]
-    mov byte ptr [rcx + r8], al ; state[i] = al
+    ; Unroll the loop for all 16 State bytes.
+    ; REPT generates instructions at assembly time,
+    ; eliminating runtime loop overhead (INC, CMP, JB).
+    REPT 16
 
-    inc r8 ; increment index
-    cmp r8, 16 ; if < 16 we continue the loop
-    jb subbytes_loop
+        ; Load State[i] and zero-extend it to EAX.
+        movzx eax, byte ptr [rcx + i]
+
+        ; Look up the corresponding byte in S-Box.
+        mov al, byte ptr [rdx + rax]
+
+        ; Replace State[i] with the substituted byte.
+        mov byte ptr [rcx + i], al
+
+        ; Increment the compile-time index.
+        i = i + 1
+
+    ENDM
 
     ret
 
@@ -115,121 +151,81 @@ ASM_ShiftRows PROC
 
 ASM_ShiftRows ENDP
 
-MultiplyBy2 PROC
+; MixColumns - Process all four AES columns using SIMD.
+; RCX = State pointer (16 bytes).
+;
+; XMM0 = original State
+; XMM1 = State multiplied by 2
+; XMM2 = State multiplied by 3
+; XMM3 = State rotated by 2 bytes within each column
+; XMM4 = State rotated by 3 bytes within each column
 
-    ; AL = input byte
-    ; AL = result
+ASM_MixColumns PROC
 
-    shl al, 1 ; we do shift left by one, it means multiply by 2
-    jnc multiply_done ; JNC = Jump if No Carry. If there was no carry we can end
-
-    xor al, 1Bh ; if there was carry we need to add reduction polynominal in GF(2^8).
-
-multiply_done:
-    ret
-
-MultiplyBy2 ENDP
-
-ASM_MixColumns PROC FRAME
-
-    ; Reserve shadow space and align the stack.
-    sub rsp, 40
-    .allocstack 40
-    .endprolog
-
-    xor r8d, r8d            ; Column offset = 0
-
-column_loop:
-
-    ; Load the original column bytes.
-    mov r9b,  byte ptr [rcx + r8]       ; a0
-    mov r10b, byte ptr [rcx + r8 + 1]   ; a1
-    mov r11b, byte ptr [rcx + r8 + 2]   ; a2
-    mov dl,   byte ptr [rcx + r8 + 3]   ; a3
+    ; Load the complete AES State.
+    movdqu xmm0, xmmword ptr [rcx]
 
 
-    ; ------------------------------------------------------------------------
+    ; ------------------------------------------------
+    ; Multiply all 16 bytes by 2 in GF(2^8).
+    ; ------------------------------------------------
+
+    movdqa xmm1, xmm0
+
+    ; Create overflow mask by comparing signed bytes.
+    ; 0 > value means that the highest bit is set.
+    pxor xmm5, xmm5
+    pcmpgtb xmm5, xmm0
+
+    ; Multiply every byte by 2.
+    paddb xmm1, xmm1
+
+    ; Apply 1Bh only to bytes that overflowed.
+    pand xmm5, xmmword ptr [ReductionMask]
+    pxor xmm1, xmm5
+
+
+    ; ------------------------------------------------
+    ; Multiply all 16 bytes by 3.
+    ; MultiplyBy3(x) = MultiplyBy2(x) XOR x
+    ; ------------------------------------------------
+
+    movdqa xmm2, xmm1
+    pxor xmm2, xmm0
+
+
+    ; ------------------------------------------------
+    ; Rearrange bytes according to MixColumns matrix.
+    ; ------------------------------------------------
+
+    ; Prepare 03*a1, 03*a2, 03*a3, 03*a0.
+    pshufb xmm2, xmmword ptr [RotateColumn1]
+
+    ; Prepare a2, a3, a0, a1.
+    movdqa xmm3, xmm0
+    pshufb xmm3, xmmword ptr [RotateColumn2]
+
+    ; Prepare a3, a0, a1, a2.
+    movdqa xmm4, xmm0
+    pshufb xmm4, xmmword ptr [RotateColumn3]
+
+
+    ; ------------------------------------------------
+    ; Combine all four vectors using XOR.
+    ;
     ; b0 = 02*a0 XOR 03*a1 XOR a2 XOR a3
-    ; ------------------------------------------------------------------------
+    ; b1 = 02*a1 XOR 03*a2 XOR a3 XOR a0
+    ; b2 = 02*a2 XOR 03*a3 XOR a0 XOR a1
+    ; b3 = 02*a3 XOR 03*a0 XOR a1 XOR a2
+    ; ------------------------------------------------
 
-    mov al, r9b
-    call MultiplyBy2        ; AL = 02*a0
-    mov ah, al              ; AH = 02*a0
+    pxor xmm1, xmm2
+    pxor xmm1, xmm3
+    pxor xmm1, xmm4
 
-    mov al, r10b
-    call MultiplyBy2        ; AL = 02*a1
-    xor al, r10b            ; AL = 03*a1
+    ; Store all four transformed columns.
+    movdqu xmmword ptr [rcx], xmm1
 
-    xor al, ah              ; XOR 02*a0
-    xor al, r11b            ; XOR a2
-    xor al, dl              ; XOR a3
-
-    mov byte ptr [rcx + r8], al       ; Store b0
-
-
-    ; ------------------------------------------------------------------------
-    ; b1 = a0 XOR 02*a1 XOR 03*a2 XOR a3
-    ; ------------------------------------------------------------------------
-
-    mov al, r10b
-    call MultiplyBy2        ; AL = 02*a1
-    mov ah, al              ; AH = 02*a1
-
-    mov al, r11b
-    call MultiplyBy2        ; AL = 02*a2
-    xor al, r11b            ; AL = 03*a2
-
-    xor al, r9b             ; XOR a0
-    xor al, ah              ; XOR 02*a1
-    xor al, dl              ; XOR a3
-
-    mov byte ptr [rcx + r8 + 1], al   ; Store b1
-
-
-    ; ------------------------------------------------------------------------
-    ; b2 = a0 XOR a1 XOR 02*a2 XOR 03*a3
-    ; ------------------------------------------------------------------------
-
-    mov al, r11b
-    call MultiplyBy2        ; AL = 02*a2
-    mov ah, al              ; AH = 02*a2
-
-    mov al, dl
-    call MultiplyBy2        ; AL = 02*a3
-    xor al, dl              ; AL = 03*a3
-
-    xor al, r9b             ; XOR a0
-    xor al, r10b            ; XOR a1
-    xor al, ah              ; XOR 02*a2
-
-    mov byte ptr [rcx + r8 + 2], al   ; Store b2
-
-
-    ; ------------------------------------------------------------------------
-    ; b3 = 03*a0 XOR a1 XOR a2 XOR 02*a3
-    ; ------------------------------------------------------------------------
-
-    mov al, dl
-    call MultiplyBy2        ; AL = 02*a3
-    mov ah, al              ; AH = 02*a3
-
-    mov al, r9b
-    call MultiplyBy2        ; AL = 02*a0
-    xor al, r9b             ; AL = 03*a0
-
-    xor al, r10b            ; XOR a1
-    xor al, r11b            ; XOR a2
-    xor al, ah              ; XOR 02*a3
-
-    mov byte ptr [rcx + r8 + 3], al   ; Store b3
-
-
-    ; Move to the next column (4 bytes).
-    add r8, 4
-    cmp r8, 16
-    jb column_loop
-
-    add rsp, 40
     ret
 
 ASM_MixColumns ENDP

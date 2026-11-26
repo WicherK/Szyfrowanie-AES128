@@ -172,6 +172,7 @@ namespace AES128_GUI
 
                 // Update GUI
                 ExecutionTime.Text = $"{elapsedTime:F3} ms";
+                System.Windows.Forms.Clipboard.SetText(elapsedTime.ToString());
 
                 SetStatus("Successfully encrypted file.");
             }

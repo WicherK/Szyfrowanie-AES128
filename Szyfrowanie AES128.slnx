@@ -12,9 +12,8 @@
   </Project>
   <Project Path="AES128_CPP/AES128_CPP.vcxproj" Id="6ae63403-fafa-4a42-9266-5787796e17f9" />
   <Project Path="AES128_GUI/AES128_GUI.csproj" Id="a76c7b9c-fff9-4f77-bd35-2268c7f0d81a">
-    <BuildDependency Project="AES128_ASM/AES128_ASM.vcxproj" />
-    <BuildDependency Project="AES128_CPP/AES128_CPP.vcxproj" />
     <BuildDependency Project="AES128_Utils/AES128_Utils.vcxproj" />
+    <Platform Solution="Release|x64" Project="x64" />
   </Project>
   <Project Path="AES128_Utils/AES128_Utils.vcxproj" Id="7881341c-67c7-4801-8211-ea06c7e1b45a">
     <BuildDependency Project="AES128_ASM/AES128_ASM.vcxproj" />
