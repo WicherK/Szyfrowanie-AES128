@@ -6,10 +6,10 @@ ReductionMask BYTE 16 DUP(1Bh)
 
 ; Rotate bytes within each AES column by one position.
 ALIGN 16
-RotateColumn1 BYTE 01h, 02h, 03h, 00h
-              BYTE 05h, 06h, 07h, 04h
-              BYTE 09h, 0Ah, 0Bh, 08h
-              BYTE 0Dh, 0Eh, 0Fh, 0Ch
+RotateColumn1 BYTE 01h, 02h, 03h, 00h ; Column 0
+              BYTE 05h, 06h, 07h, 04h ; Column 1
+              BYTE 09h, 0Ah, 0Bh, 08h ; Column 2
+              BYTE 0Dh, 0Eh, 0Fh, 0Ch ; Column 3
 
 ; Rotate bytes within each AES column by two positions.
 ALIGN 16
@@ -197,6 +197,8 @@ ASM_MixColumns PROC
     ; ------------------------------------------------
     ; Rearrange bytes according to MixColumns matrix.
     ; ------------------------------------------------
+
+    ; xmm1 holds 02* and doesnt require rotating its already in good positions
 
     ; Prepare 03*a1, 03*a2, 03*a3, 03*a0.
     pshufb xmm2, xmmword ptr [RotateColumn1]
