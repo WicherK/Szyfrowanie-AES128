@@ -1,3 +1,22 @@
+; ============================================================================
+; Project:       AES-128 File Encryption
+; Course:        Języki Asemblerowe
+;
+; Author:        kw316202
+; Semester:      5
+; Academic Year: 2026/2027
+; Date:          04.12.2026
+; Version:       1.0.0
+;
+; Description:
+; AES-128 symmetric block cipher using a 128-bit key, 128-bit blocks and 10 encryption rounds.
+; CTR mode has been also implemented
+;
+; File description:
+; Windows x64 MASM implementation of AES-128 block encryption and CTR
+; processing. Uses SSE2/SSSE3 SIMD instructions for AddRoundKey, ShiftRows,
+; MixColumns
+; Expanded round keys are supplied by the caller.
 .const
 
 ; GF(2^8) reduction constant for all 16 bytes.
@@ -77,6 +96,25 @@ ShiftRowsMask BYTE 00h, 05h, 0Ah, 0Fh ; Column 1
 PUBLIC ASM_Cipher
 PUBLIC ASM_CryptCTR
 
+; ---------------------------------------------------------------------------
+; ASM_AddRoundKey - XOR a State with one 128-bit round key.
+;
+; Input:
+;   RCX = valid pointer to a writable 16-byte State (bytes 00h-FFh).
+;   RDX = valid pointer to a readable 16-byte round key (bytes 00h-FFh).
+;
+; Output:
+;   [RCX] = 16-byte State XOR round key, in-place (bytes 00h-FFh).
+;   Round key unchanged; no return value.
+;
+; Modified registers:
+;   XMM0 = State / XOR result.
+;   XMM1 = loaded round key.
+;   RCX and RDX are preserved.
+;
+; Modified flags:
+;   None
+; ---------------------------------------------------------------------------
 ASM_AddRoundKey PROC
 
     ; RCX = state pointer
@@ -98,6 +136,26 @@ ASM_AddRoundKey PROC
 
 ASM_AddRoundKey ENDP
 
+; ---------------------------------------------------------------------------
+; ASM_SubBytes - Substitute all 16 State bytes using the AES S-Box.
+;
+; Input:
+;   RCX = valid pointer to a writable 16-byte State (bytes 00h-FFh).
+;
+; Output:
+;   [RCX] = substituted State, in-place (16 bytes, each 00h-FFh).
+;   No return value.
+;
+; Modified registers:
+;   RDX = address of S_BOX (scratch register, not an input).
+;   RAX = zero-extended byte index, then AL = substituted byte.
+;   RCX is preserved.
+;
+; Modified flags:
+;   None (LEA, MOVZX and MOV do not modify RFLAGS).
+;
+; REPT and i are assembly-time constructs, not runtime operations.
+; ---------------------------------------------------------------------------
 ASM_SubBytes PROC
 
     ; RCX = pointer to AES State (16 bytes)
@@ -131,6 +189,24 @@ ASM_SubBytes PROC
 
 ASM_SubBytes ENDP
 
+; ---------------------------------------------------------------------------
+; ASM_ShiftRows - Cyclically shift State rows using PSHUFB.
+;
+; Input:
+;   RCX = valid pointer to a writable 16-byte State (bytes 00h-FFh).
+;
+; Output:
+;   [RCX] = permuted State, in-place (16 bytes, each 00h-FFh).
+;   No return value.
+;
+; Modified registers:
+;   XMM0 = State / permuted result.
+;   XMM1 = ShiftRowsMask.
+;   RCX is preserved.
+;
+; Modified flags:
+;   None
+; ---------------------------------------------------------------------------
 ASM_ShiftRows PROC
 
     ; RCX = pointer to state (16 bytes)
@@ -151,15 +227,28 @@ ASM_ShiftRows PROC
 
 ASM_ShiftRows ENDP
 
-; MixColumns - Process all four AES columns using SIMD.
-; RCX = State pointer (16 bytes).
+; ---------------------------------------------------------------------------
+; ASM_MixColumns - Transform all four AES columns using SIMD in GF(2^8).
 ;
-; XMM0 = original State
-; XMM1 = State multiplied by 2
-; XMM2 = State multiplied by 3
-; XMM3 = State rotated by 2 bytes within each column
-; XMM4 = State rotated by 3 bytes within each column
-
+; Input:
+;   RCX = valid pointer to a writable 16-byte State (bytes 00h-FFh).
+;
+; Output:
+;   [RCX] = transformed State, in-place (16 bytes, each 00h-FFh).
+;   No return value.
+;
+; Modified registers:
+;   XMM0 = original State.
+;   XMM1 = State multiplied by 2, then XOR accumulator / final result.
+;   XMM2 = State multiplied by 3, rotated by 1 within each column.
+;   XMM3 = original State rotated by 2 within each column.
+;   XMM4 = original State rotated by 3 within each column.
+;   XMM5 = overflow mask (00h/FFh), then reduction mask (00h/1Bh).
+;   RCX is preserved.
+;
+; Modified flags:
+;   None
+; ---------------------------------------------------------------------------
 ASM_MixColumns PROC
 
     ; Load the complete AES State.
@@ -238,21 +327,39 @@ ASM_MixColumns ENDP
 ; RSP + 40 - 47 = Round keys pointer
 ; RSP + 48 - 55 = Round counter
 
+; EQU defines stack aliases, not separate storage.
+
 STATE_PTR      EQU QWORD PTR [rsp + 32]
 ROUND_KEYS_PTR EQU QWORD PTR [rsp + 40]
 ROUND_COUNTER  EQU QWORD PTR [rsp + 48]
 
+; ---------------------------------------------------------------------------
+; ASM_Cipher - Encrypt one 128-bit block using AES-128.
+;
+; Input:
+;   RCX = valid pointer to a writable 16-byte State (bytes 00h-FFh).
+;   RDX = valid pointer to 176 readable expanded key bytes (11 round keys).
+;   State and round-key buffers must not overlap.
+;
+; Output:
+;   [RCX] = encrypted 16-byte State, in-place (bytes 00h-FFh).
+;   Expanded round keys unchanged; no return value.
+;
+; Modified registers:
+;   RAX = S-Box scratch / round-key offset (16-144 during rounds 1-9).
+;   RDX = S-Box address / selected round-key address.
+;   XMM0-XMM5 = transformation scratch registers.
+;   RCX is reloaded before calls and retains the original State pointer
+;   with the current helper implementations.
+;   RSP is adjusted temporarily and restored before RET.
+;
+; Modified flags:
+;   CF, PF, AF, ZF, SF, OF (SUB, SHL, ADD, INC, CMP).
+;   Final arithmetic flag values are not an output of the procedure.
+;
+; ---------------------------------------------------------------------------
 ASM_Cipher PROC FRAME
-
-    ; AES-128 Cipher - Encrypt a single 128-bit block.
-    ;
-    ; RCX = pointer to State (16 bytes)
-    ; RDX = pointer to expanded round keys (176 bytes)
-    ;
-    ; RAX = current round key byte offset
-    ;
     ; The State is modified in-place.
-    ; Round keys remain unchanged.
 
     ; Allocate 32 bytes of shadow space and
     ; 24 bytes for local variables.
@@ -321,6 +428,13 @@ cipher_loop:
 
 ASM_Cipher ENDP
 
+; ASM_CryptCTR stack frame (104 bytes):
+; RSP +  0 - 31 = Outgoing shadow space (32 bytes).
+; RSP + 32 - 63 = Four 8-byte local variables.
+; RSP + 64 - 79 = Counter block (16 bytes).
+; RSP + 80 - 95 = Keystream block (16 bytes).
+; RSP + 96 -103 = Alignment padding (8 bytes).
+; EQU aliases refer to storage reserved by SUB RSP, 104.
 CTR_DATA_PTR      EQU QWORD PTR [rsp + 32]
 CTR_DATA_SIZE     EQU QWORD PTR [rsp + 40]
 CTR_KEYS_PTR      EQU QWORD PTR [rsp + 48]
@@ -330,11 +444,44 @@ CTR_COUNTER       EQU [rsp + 64]
 CTR_KEYSTREAM     EQU [rsp + 80]
 CTR_KEYSTREAM_BYTE EQU BYTE PTR [rsp + r10 + 80]
 
+; Last four bytes of CTR_COUNTER: unsigned 32-bit big-endian counter.
+; Each byte ranges from 00h to FFh. B3 is incremented first.
 CTR_COUNT_B0      EQU BYTE PTR [rsp + 76]
 CTR_COUNT_B1      EQU BYTE PTR [rsp + 77]
 CTR_COUNT_B2      EQU BYTE PTR [rsp + 78]
 CTR_COUNT_B3      EQU BYTE PTR [rsp + 79]
 
+; ---------------------------------------------------------------------------
+; ASM_CryptCTR - Encrypt or decrypt a buffer in-place using AES-128-CTR.
+;
+; Input:
+;   RCX = writable data buffer address, valid for RDX bytes (00h-FFh).
+;   RDX = unsigned 64-bit byte count N, 0 <= N <= 16*(2^32-C),
+;         where C is the initial unsigned 32-bit counter value.
+;   R8  = readable expanded round-key buffer (176 bytes).
+;   R9  = readable 16-byte initial counter block: 12-byte nonce and
+;         4-byte big-endian counter C (0-FFFFFFFFh).
+;   Data must not overlap the key schedule or initial counter buffers.
+;
+; Output:
+;   Data buffer = input XOR keystream, in-place (N bytes, each 00h-FFh).
+;   Key schedule and initial counter unchanged; no return value.
+;
+; Modified registers:
+;   RAX = processed byte offset / AES scratch / current keystream byte (AL).
+;   RCX = local keystream address for ASM_Cipher.
+;   RDX = key schedule / current data block address.
+;   R10 = partial-block byte index (0-15 including loop termination).
+;   R11 = remaining bytes, then bytes to process (1-16 per block).
+;   XMM0-XMM5 = counter, keystream and AES transformation scratch.
+;   RSP is adjusted temporarily and restored before RET.
+;   R8 and R9 remain unchanged with the current helper implementations.
+;
+; Modified flags:
+;   CF, PF, AF, ZF, SF, OF (arithmetic, comparisons, XOR and INC).
+;   AF is undefined after scalar XOR; final flags are not an output.
+;
+; ---------------------------------------------------------------------------
 ASM_CryptCTR PROC FRAME
 
     ; RCX = data pointer

@@ -1,3 +1,23 @@
+// ============================================================================
+// Project:       AES-128 File Encryption
+// Course:        Języki Asemblerowe
+//
+// Author:        kw316202
+// Semester:      5
+// Academic Year: 2026/2027
+// Date:          04.12.2026
+// Version:       1.0.0
+//
+// Description:
+// AES-128 file encryption and decryption in CTR (Counter Mode).
+// AES encrypts successive 128-bit counter blocks to generate a keystream,
+// which is XORed with the input data. Each initial counter consists of
+// a 96-bit nonce and a 32-bit counter.
+//
+// File description:
+// Windows Forms interface for key management, file selection, encryption,
+// decryption, implementation selection and performance measurements.
+// Native C++ and x64 assembly implementations are accessed through P/Invoke.
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;

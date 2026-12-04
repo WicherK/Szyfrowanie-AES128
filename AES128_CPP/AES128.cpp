@@ -1,3 +1,27 @@
+// ============================================================================
+// Project:       AES-128 File Encryption
+// Course:        Języki Asemblerowe
+//
+// Author:        kw316202
+// Semester:      5
+// Academic Year: 2026/2027
+// Date:          04.12.2026
+// Version:       1.0.0
+//
+// Description:
+// Implementation of the AES-128 symmetric block cipher in C++.
+// The algorithm operates on 128-bit data blocks using a 128-bit key
+// and performs 10 encryption rounds.
+//
+// File description:
+// Reference implementation of the AES-128 algorithm, including key
+// expansion, forward and inverse transformations, block encryption
+// and decryption, and arithmetic operations in GF(2^8).
+//
+// The implementation also supports CTR (Counter Mode), using a
+// 96-bit nonce and a 32-bit counter, allowing encryption and decryption
+// of arbitrary-sized data buffers using the same function.
+
 #include "AES128.h"
 #include "Utils.h"
 
@@ -90,6 +114,15 @@ const uint8_t RCON[10][4] =
     { 0x36, 0x00, 0x00, 0x00 }
 };
 
+// ---------------------------------------------------------------------------
+// KeyExpansion - Expand a 128-bit master key into 11 round keys.
+// Input:
+//   key - readable 16-byte master key; bytes 0x00-0xFF.
+//   roundKeys - writable buffer of at least 176 bytes; must not overlap key.
+// Output:
+//   roundKeys - 176 bytes (44 words, 11 round keys), each 0x00-0xFF.
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void KeyExpansion(const uint8_t* key, uint8_t* roundKeys)
 {
     // First 16 bytes are original key
@@ -150,6 +183,16 @@ void KeyExpansion(const uint8_t* key, uint8_t* roundKeys)
     }
 }
 
+// ---------------------------------------------------------------------------
+// AddRoundKey - XOR the State with the selected 128-bit round key.
+// Input:
+//   state - writable 16-byte AES State in column-major order; bytes 0x00-0xFF.
+//   roundKeys - readable 176-byte expanded key buffer; bytes 0x00-0xFF.
+//   round - round key index in the range 0-10.
+// Output:
+//   state - modified in-place (16 bytes, 0x00-0xFF per byte).
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void AddRoundKey(uint8_t* state, const uint8_t* roundKeys, const int round)
 {
     for (int i = 0; i < AES_BLOCK_SIZE; i++)
@@ -158,6 +201,14 @@ void AddRoundKey(uint8_t* state, const uint8_t* roundKeys, const int round)
     }
 }
 
+// ---------------------------------------------------------------------------
+// SubBytes - Substitute every State byte using the AES S-box.
+// Input:
+//   state - writable 16-byte AES State in column-major order; bytes 0x00-0xFF.
+// Output:
+//   state - substituted in-place (16 bytes, 0x00-0xFF per byte).
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void SubBytes(uint8_t* state)
 {
     for (int i = 0; i < AES_BLOCK_SIZE; i++)
@@ -166,6 +217,14 @@ void SubBytes(uint8_t* state)
     }
 }
 
+// ---------------------------------------------------------------------------
+// InvSubBytes - Reverse SubBytes using the inverse AES S-box.
+// Input:
+//   state - writable 16-byte AES State in column-major order; bytes 0x00-0xFF.
+// Output:
+//   state - inverse-substituted in-place (16 bytes, 0x00-0xFF per byte).
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void InvSubBytes(uint8_t* state)
 {
     for (int i = 0; i < AES_BLOCK_SIZE; i++)
@@ -174,6 +233,14 @@ void InvSubBytes(uint8_t* state)
     }
 }
 
+// ---------------------------------------------------------------------------
+// ShiftRows - Rotate State rows 0, 1, 2 and 3 left by 0, 1, 2 and 3 bytes.
+// Input:
+//   state - writable 16-byte AES State in column-major order; bytes 0x00-0xFF.
+// Output:
+//   state - permuted in-place (16 bytes, 0x00-0xFF per byte).
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void ShiftRows(uint8_t* state)
 {
     /* Preview of data
@@ -209,6 +276,15 @@ void ShiftRows(uint8_t* state)
     state[3] = temp;
 }
 
+
+// ---------------------------------------------------------------------------
+// InvShiftRows - Reverse ShiftRows by rotating each row right by its row index.
+// Input:
+//   state - writable 16-byte AES State in column-major order; bytes 0x00-0xFF.
+// Output:
+//   state - inverse-permuted in-place (16 bytes, 0x00-0xFF per byte).
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void InvShiftRows(uint8_t* state)
 {
     // We stard shifting from second row
@@ -245,6 +321,15 @@ void InvShiftRows(uint8_t* state)
 }
 
 
+
+// ---------------------------------------------------------------------------
+// MultiplyBy2 - Multiply a byte by 2 in GF(2^8) using the AES reduction polynomial.
+// Input:
+//   value - field element in the range 0x00-0xFF.
+// Output:
+//   Return: (2 * value) in GF(2^8), range 0x00-0xFF.
+// ---------------------------------------------------------------------------
+// 
 // Multiply by 2 in Galois Field 2^8
 // Let's say after calculation on 8 bit value, we have carry on 9th bit.
 // We remove 9th bit and after
@@ -265,6 +350,14 @@ uint8_t MultiplyBy2(const uint8_t value)
 
     return result;
 }
+
+// ---------------------------------------------------------------------------
+// MultiplyBy3 - Multiply a byte by 3 in GF(2^8) using the AES reduction polynomial.
+// Input:
+//   value - field element in the range 0x00-0xFF.
+// Output:
+//   Return: (3 * value) in GF(2^8), range 0x00-0xFF.
+// ---------------------------------------------------------------------------
 
 /* MixColumns Math stuff, crazy shit */
 // To handle mulitplication by 3 we can re-use the multiply by 2 function
@@ -316,6 +409,14 @@ uint8_t MultiplyBy14(uint8_t value)
     return x8 ^ x4 ^ x2;
 }
 
+// ---------------------------------------------------------------------------
+// MixColumns - Multiply each State column by the AES forward matrix in GF(2^8).
+// Input:
+//   state - writable 16-byte AES State in column-major order; bytes 0x00-0xFF.
+// Output:
+//   state - mixed in-place (16 bytes, 0x00-0xFF per byte).
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void MixColumns(uint8_t* state)
 {
     // Process each column
@@ -341,6 +442,14 @@ void MixColumns(uint8_t* state)
     }
 }
 
+// ---------------------------------------------------------------------------
+// InvMixColumns - Multiply each State column by the AES inverse matrix in GF(2^8).
+// Input:
+//   state - writable 16-byte AES State in column-major order; bytes 0x00-0xFF.
+// Output:
+//   state - inverse-mixed in-place (16 bytes, 0x00-0xFF per byte).
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void InvMixColumns(uint8_t* state)
 {
     // Process each column
@@ -366,6 +475,15 @@ void InvMixColumns(uint8_t* state)
     }
 }
 
+// ---------------------------------------------------------------------------
+// Cipher - Encrypt a single 128-bit block using 10 AES-128 rounds.
+// Input:
+//   state - writable 16-byte AES State in column-major order; bytes 0x00-0xFF.
+//   roundKeys - readable 176-byte expanded key buffer; bytes 0x00-0xFF.
+// Output:
+//   state - ciphertext written in-place (16 bytes, 0x00-0xFF per byte).
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void Cipher(uint8_t* state, const uint8_t* roundKeys)
 {
     // Add round key for round 0 - Inital Round
@@ -393,6 +511,15 @@ void Cipher(uint8_t* state, const uint8_t* roundKeys)
     AddRoundKey(state, roundKeys, AES_ROUNDS);
 }
 
+// ---------------------------------------------------------------------------
+// InvCipher - Decrypt a single 128-bit block using the inverse AES-128 rounds.
+// Input:
+//   state - writable 16-byte AES State in column-major order; bytes 0x00-0xFF.
+//   roundKeys - readable 176-byte expanded key buffer; bytes 0x00-0xFF.
+// Output:
+//   state - plaintext written in-place (16 bytes, 0x00-0xFF per byte).
+//   Return: none (void).
+// ---------------------------------------------------------------------------
 void InvCipher(uint8_t* state, const uint8_t* roundKeys)
 {
     // 10th round - the special one in which we skip the mix columns stage
@@ -420,6 +547,16 @@ void InvCipher(uint8_t* state, const uint8_t* roundKeys)
     AddRoundKey(state, roundKeys, 0);
 }
 
+// ---------------------------------------------------------------------------
+// IncrementCounter - Increment the final 32 bits of the CTR counter block in big-endian order.
+// Input:
+//   counter - writable 16-byte block: 12-byte nonce and 4-byte counter.
+//   Numeric counter range: 0x00000000-0xFFFFFFFF.
+// Output:
+//   counter - incremented modulo 2^32; nonce remains unchanged.
+//   Return: none (void). Full counter wraparound is not reported.
+// ---------------------------------------------------------------------------
+
 // AES-CTR CounterMode Part
 // We use CTR mode to ensure that if we have 2 same blocks of plaintext it will output different result
 // Why it works? because in CTR mode we encrypt the counter (the counter is incremented with every next block) 
@@ -441,6 +578,21 @@ void IncrementCounter(uint8_t* counter)
     }
 }
 
+// ---------------------------------------------------------------------------
+// CryptCTR - Encrypt or decrypt a data buffer in-place using AES-128 in CTR mode.
+// Input:
+//   data - writable buffer of at least dataSize bytes; bytes 0x00-0xFF.
+//   dataSize - number of bytes to process, including zero.
+//   roundKeys - readable 176-byte expanded key buffer.
+//   initialCounter - readable 16-byte block: 96-bit nonce and 32-bit big-endian counter.
+//   Preconditions: buffers must not overlap; if c is the initial counter,
+//   dataSize must not exceed (2^32 - c) * 16 bytes or the actual buffer size.
+//   Counter blocks must not be reused to encrypt different data with the same key.
+// Output:
+//   data - encrypted/decrypted in-place; length unchanged.
+//   roundKeys and initialCounter remain unchanged.
+//   Return: none (void). No authentication or overflow check is performed.
+// ---------------------------------------------------------------------------
 void CryptCTR(uint8_t* data, const size_t dataSize, const uint8_t* roundKeys, const uint8_t* initialCounter)
 {
     uint8_t counter[AES_BLOCK_SIZE];
