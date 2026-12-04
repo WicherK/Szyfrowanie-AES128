@@ -198,6 +198,8 @@ ASM_MixColumns PROC
     ; Rearrange bytes according to MixColumns matrix.
     ; ------------------------------------------------
 
+    ; xmm1 holds 02* and doesnt require rotating its already in good positions
+
     ; Prepare 03*a1, 03*a2, 03*a3, 03*a0.
     pshufb xmm2, xmmword ptr [RotateColumn1]
 
