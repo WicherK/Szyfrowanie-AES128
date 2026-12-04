@@ -130,7 +130,7 @@ void KeyExpansion(const uint8_t* key, uint8_t* roundKeys)
             }
 
             // RCON
-            // Calculate current RCon Index - every 4 worth we start next round
+            // Calculate current RCon Index - every 4 word we start next round
             rconIndex = currentWord / 4 - 1;
 
             // We do XOR operation with every byte in word with 4 bytes in RCON table

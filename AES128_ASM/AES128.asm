@@ -6,24 +6,24 @@ ReductionMask BYTE 16 DUP(1Bh)
 
 ; Rotate bytes within each AES column by one position.
 ALIGN 16
-RotateColumn1 BYTE 01h, 02h, 03h, 00h
-              BYTE 05h, 06h, 07h, 04h
-              BYTE 09h, 0Ah, 0Bh, 08h
-              BYTE 0Dh, 0Eh, 0Fh, 0Ch
+RotateColumn1 BYTE 01h, 02h, 03h, 00h ; Column 1
+              BYTE 05h, 06h, 07h, 04h ; Column 2
+              BYTE 09h, 0Ah, 0Bh, 08h ; Column 3
+              BYTE 0Dh, 0Eh, 0Fh, 0Ch ; Column 4
 
 ; Rotate bytes within each AES column by two positions.
 ALIGN 16
-RotateColumn2 BYTE 02h, 03h, 00h, 01h
-              BYTE 06h, 07h, 04h, 05h
-              BYTE 0Ah, 0Bh, 08h, 09h
-              BYTE 0Eh, 0Fh, 0Ch, 0Dh
+RotateColumn2 BYTE 02h, 03h, 00h, 01h ; Column 1
+              BYTE 06h, 07h, 04h, 05h ; Column 2
+              BYTE 0Ah, 0Bh, 08h, 09h ; Column 3
+              BYTE 0Eh, 0Fh, 0Ch, 0Dh ; Column 4
 
 ; Rotate bytes within each AES column by three positions.
 ALIGN 16
-RotateColumn3 BYTE 03h, 00h, 01h, 02h
-              BYTE 07h, 04h, 05h, 06h
-              BYTE 0Bh, 08h, 09h, 0Ah
-              BYTE 0Fh, 0Ch, 0Dh, 0Eh
+RotateColumn3 BYTE 03h, 00h, 01h, 02h ; Column 1
+              BYTE 07h, 04h, 05h, 06h ; Column 2
+              BYTE 0Bh, 08h, 09h, 0Ah ; Column 3
+              BYTE 0Fh, 0Ch, 0Dh, 0Eh ; Column 4
 
 S_BOX BYTE 063h, 07Ch, 077h, 07Bh, 0F2h, 06Bh, 06Fh, 0C5h
       BYTE 030h, 001h, 067h, 02Bh, 0FEh, 0D7h, 0ABh, 076h
@@ -67,10 +67,10 @@ S_BOX BYTE 063h, 07Ch, 077h, 07Bh, 0F2h, 06Bh, 06Fh, 0C5h
 ;   5   9   13  1
 ;   10  14  2   6
 ;   15  3   7   11
-ShiftRowsMask BYTE 00h, 05h, 0Ah, 0Fh
-              BYTE 04h, 09h, 0Eh, 03h
-              BYTE 08h, 0Dh, 02h, 07h
-              BYTE 0Ch, 01h, 06h, 0Bh
+ShiftRowsMask BYTE 00h, 05h, 0Ah, 0Fh ; Column 1
+              BYTE 04h, 09h, 0Eh, 03h ; Column 2
+              BYTE 08h, 0Dh, 02h, 07h ; Column 3
+              BYTE 0Ch, 01h, 06h, 0Bh ; Column 4
 
 .code
 
@@ -175,7 +175,7 @@ ASM_MixColumns PROC
     ; Create overflow mask by comparing signed bytes.
     ; 0 > value means that the highest bit is set.
     pxor xmm5, xmm5
-    pcmpgtb xmm5, xmm0
+    pcmpgtb xmm5, xmm0 ; Will set FF if value in that BYTE has 1 on sign bit
 
     ; Multiply every byte by 2.
     paddb xmm1, xmm1
@@ -230,17 +230,36 @@ ASM_MixColumns PROC
 
 ASM_MixColumns ENDP
 
+; Stack frame layout:
+; RSP +  0 - 31 = Shadow space (32 bytes)
+; RSP + 32 - 39 = State pointer
+; RSP + 40 - 47 = Round keys pointer
+; RSP + 48 - 55 = Round counter
+
 STATE_PTR      EQU QWORD PTR [rsp + 32]
 ROUND_KEYS_PTR EQU QWORD PTR [rsp + 40]
 ROUND_COUNTER  EQU QWORD PTR [rsp + 48]
 
 ASM_Cipher PROC FRAME
 
+    ; AES-128 Cipher - Encrypt a single 128-bit block.
+    ;
+    ; RCX = pointer to State (16 bytes)
+    ; RDX = pointer to expanded round keys (176 bytes)
+    ;
+    ; RAX = current round key byte offset
+    ;
+    ; The State is modified in-place.
+    ; Round keys remain unchanged.
+
+    ; Allocate 32 bytes of shadow space and
+    ; 24 bytes for local variables.
+    ; Maintain 16-byte stack alignment.
     sub rsp, 56
     .allocstack 56
     .endprolog
 
-    ; Save arguments
+    ; Save input pointers on the stack.
     mov STATE_PTR, rcx
     mov ROUND_KEYS_PTR, rdx
 
@@ -251,13 +270,17 @@ ASM_Cipher PROC FRAME
     mov ROUND_COUNTER, 1
 
 cipher_loop:
+    ; Standard AES rounds (1-9).
 
+    ; Replace every State byte using the S-Box.
     mov rcx, STATE_PTR
     call ASM_SubBytes
 
+    ; Cyclically shift the rows of the State.
     mov rcx, STATE_PTR
     call ASM_ShiftRows
 
+    ; Transform all four State columns using SIMD.
     mov rcx, STATE_PTR
     call ASM_MixColumns
 
@@ -270,11 +293,15 @@ cipher_loop:
 
     call ASM_AddRoundKey
 
+    ; Increment to next round
     inc ROUND_COUNTER
+
+    ; Repeat until all 9 standard rounds are completed.
     cmp ROUND_COUNTER, 10
     jb cipher_loop
 
-    ; Final round
+    ; Final AES round (Round 10).
+    ; MixColumns is skipped.
     mov rcx, STATE_PTR
     call ASM_SubBytes
 
