@@ -75,19 +75,19 @@ ASM_AESNI_Cipher PROC
 
 AES_Round_Loop:
 
-    movdqu xmm1, xmmword ptr [rdx]
+    movdqu xmm1, xmmword ptr [rdx] ; load round key
 
-    aesenc xmm0, xmm1
+    aesenc xmm0, xmm1 ; execute full round with aesenc
 
-    add rdx, AES_BLOCK_SIZE
+    add rdx, AES_BLOCK_SIZE ; increment to next round key for next round
 
     dec r8d
     jnz AES_Round_Loop
 
     ; Execute final AES round
-    movdqu xmm1, xmmword ptr [rdx]
+    movdqu xmm1, xmmword ptr [rdx] ; load final round key
 
-    aesenclast xmm0, xmm1
+    aesenclast xmm0, xmm1 ; perform last round aes enc
 
     ; Store encrypted state
     movdqu xmmword ptr [rcx], xmm0
