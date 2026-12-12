@@ -552,5 +552,14 @@ namespace AES128_GUI
 
             UseWaitCursor = processing;
         }
+
+        private void GaloisFieldSpawn_BTN_Click(object sender, EventArgs e)
+        {
+            GaloisFieldSpawnerContainer.Text = "";
+            for (int i = 1; i <= 100; i++)
+            {
+                GaloisFieldSpawnerContainer.Text += $"Galois Field - {i}\r\n";
+            }
+        }
     }
 }
